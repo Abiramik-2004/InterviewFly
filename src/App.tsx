@@ -1,3 +1,4 @@
+
 import { useState } from 'react'
 import Chat from './components/chat'
 import Setup from './components/setup'
@@ -6,10 +7,11 @@ import Summary from './components/Summary'
 import History from './components/History'
 import ResumePanel from './components/ResumePanel'
 import ProblemHelper from './components/ProblemHelper'
+import Settings from './components/Settings'
 import { saveSession } from './lib/storage'
 import type { Config, Round } from './lib/interview'
 
-type Tab = 'interview' | 'helper' | 'history' | 'resume' | 'chat'
+type Tab = 'interview' | 'helper' | 'history' | 'resume' | 'chat' | 'settings'
 type Stage = 'setup' | 'session' | 'summary'
 
 const TABS: { id: Tab; label: string }[] = [
@@ -18,6 +20,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'history', label: 'History' },
   { id: 'resume', label: 'Resume' },
   { id: 'chat', label: 'Chat' },
+  { id: 'settings', label: 'Settings' },
 ]
 
 export default function App() {
@@ -54,6 +57,7 @@ export default function App() {
       {tab === 'helper' && <ProblemHelper />}
       {tab === 'history' && <History />}
       {tab === 'resume' && <ResumePanel />}
+      {tab === 'settings' && <Settings />}
 
       {tab === 'interview' && (
         <>
@@ -85,7 +89,10 @@ export default function App() {
                   Couldn't save this interview (browser storage is full or blocked).
                 </p>
               )}
-              <Summary rounds={rounds} onRestart={() => setStage('setup')} />
+              <Summary
+                rounds={rounds}
+                onRestart={() => setStage('setup')}
+              />
             </>
           )}
         </>

@@ -1,4 +1,4 @@
-
+import { getKey } from './keys'
 export type Message = {
   role: 'system' | 'user' | 'assistant'
   content: string
@@ -93,13 +93,8 @@ export async function completeChat(
   messages: Message[],
   opts: { json?: boolean; temperature?: number } = {}
 ): Promise<string> {
-  const key = import.meta.env.VITE_GROQ_API_KEY
-
-  if (!key) {
-    throw new Error(
-      'Missing VITE_GROQ_API_KEY in .env (restart npm run dev after editing it)'
-    )
-  }
+  const key = await getKey('groq')
+  if (!key) throw new Error('No Groq key yet. Add it in the Settings tab.')
 
   const res = await fetch(API_URL, {
     method: 'POST',

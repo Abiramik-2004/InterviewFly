@@ -12,7 +12,7 @@ import {
   type Round,
 } from '../lib/interview'
 
-import { useSpeechRecognition } from '../hooks/useSpeechRecognition'
+import { useDeepgramRecognition } from '../hooks/useDeepgramRecognition'
 import { speak, stopSpeaking } from '../lib/speech'
 
 type Props = {
@@ -41,7 +41,7 @@ export default function Session({ config, onFinish, onQuit }: Props) {
     setAnswer((prev) => (prev ? prev.trimEnd() + ' ' : '') + text)
   }, [])
 
-  const mic = useSpeechRecognition({
+  const mic = useDeepgramRecognition({
     onFinal: appendAnswer,
     silenceMs: 6000,
   })
@@ -169,6 +169,24 @@ export default function Session({ config, onFinish, onQuit }: Props) {
       : 'Cover requirements, components, data model, scaling, and trade-offs...'
 
   const inputLocked = !!feedback || loading !== '' || !question
+
+  // Ctrl+Enter submits your answer, Ctrl+M toggles the mic
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (!(e.ctrlKey || e.metaKey) || feedback || loading !== '' || !question) return
+
+      if (e.key === 'Enter' && answer.trim()) {
+        e.preventDefault()
+        submit()
+      } else if (e.key.toLowerCase() === 'm') {
+        e.preventDefault()
+        toggleMic()
+      }
+    }
+
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
 
   return (
     <div className="max-w-3xl mx-auto p-6 space-y-5">

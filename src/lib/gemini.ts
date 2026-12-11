@@ -1,4 +1,4 @@
-
+import { getKey } from './keys'
 const MODEL = 'gemini-2.5-flash'
 
 const URL = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`
@@ -9,13 +9,8 @@ export async function analyzeImage(
   prompt: string,
   signal?: AbortSignal
 ): Promise<string> {
-  const key = import.meta.env.VITE_GEMINI_API_KEY
-
-  if (!key) {
-    throw new Error(
-      'Missing VITE_GEMINI_API_KEY in .env (restart npm run dev after editing it)'
-    )
-  }
+  const key = await getKey('gemini')
+  if (!key) throw new Error('No Gemini key yet. Add it in the Settings tab.')
 
   const res = await fetch(URL, {
     method: 'POST',
