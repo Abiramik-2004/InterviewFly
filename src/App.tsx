@@ -1,10 +1,10 @@
+import './index.css'
+import Chat from './components/chat'
 
 export default function App() {
   return (
-    <div className="min-h-screen bg-slate-900 text-white flex items-center justify-center">
-      <h1 className="text-3xl font-bold">
-        InterviewFly 
-      </h1>
+    <div className="bg-slate-900 text-white min-h-screen">
+      <Chat />
     </div>
   )
 }
