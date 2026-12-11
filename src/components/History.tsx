@@ -13,6 +13,7 @@ import {
 
 import { topicStats } from '../lib/stats'
 import type { InterviewType } from '../lib/interview'
+import ImportButton from './ImportButton'
 
 const FILTERS: ('All' | InterviewType)[] = [
   'All',
@@ -25,15 +26,15 @@ const scoreText = (s: number) =>
   s >= 7
     ? 'text-green-400'
     : s >= 4
-    ? 'text-yellow-400'
-    : 'text-red-400'
+      ? 'text-yellow-400'
+      : 'text-red-400'
 
 const scoreBar = (s: number) =>
   s >= 7
     ? 'bg-green-500'
     : s >= 4
-    ? 'bg-yellow-500'
-    : 'bg-red-500'
+      ? 'bg-yellow-500'
+      : 'bg-red-500'
 
 function TrendChart({
   sessions,
@@ -162,8 +163,13 @@ export default function History() {
     return (
       <div className="max-w-3xl mx-auto p-6 text-center text-slate-400 mt-16">
         <p className="text-lg">No interviews yet.</p>
+
         <p className="text-sm mt-1">
           Finish a mock interview and it will show up here.
+        </p>
+
+        <p className="text-sm mt-4">
+          <ImportButton onDone={() => setSessions(loadSessions())} />
         </p>
       </div>
     )
@@ -354,13 +360,15 @@ export default function History() {
         </>
       )}
 
-      <div className="flex gap-4 text-sm pt-2">
+      <div className="flex gap-4 flex-wrap text-sm pt-2">
         <button
           onClick={() => exportJson(sessions)}
           className="text-slate-400 hover:text-white"
         >
           Export all as JSON
         </button>
+
+        <ImportButton onDone={() => setSessions(loadSessions())} />
 
         <button
           onClick={() => {

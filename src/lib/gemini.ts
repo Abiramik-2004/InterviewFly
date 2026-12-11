@@ -1,4 +1,7 @@
+
 import { getKey } from './keys'
+import { fetchWithRetry, httpError } from './http'
+
 const MODEL = 'gemini-2.5-flash'
 
 const URL = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`
@@ -10,9 +13,12 @@ export async function analyzeImage(
   signal?: AbortSignal
 ): Promise<string> {
   const key = await getKey('gemini')
-  if (!key) throw new Error('No Gemini key yet. Add it in the Settings tab.')
 
-  const res = await fetch(URL, {
+  if (!key) {
+    throw new Error('No Gemini key yet. Add it in the Settings tab.')
+  }
+
+  const res = await fetchWithRetry(URL, {
     method: 'POST',
     signal,
     headers: {
@@ -39,23 +45,7 @@ export async function analyzeImage(
     }),
   })
 
-  if (!res.ok) {
-    const body = await res.text()
-
-    if (res.status === 400 && /API key/i.test(body)) {
-      throw new Error('Invalid Gemini API key.')
-    }
-
-    if (res.status === 403) {
-      throw new Error('Gemini rejected the key (403). Check that it is enabled.')
-    }
-
-    if (res.status === 429) {
-      throw new Error('Gemini rate limit reached. Wait a minute and try again.')
-    }
-
-    throw new Error(`Gemini error ${res.status}: ${body.slice(0, 200)}`)
-  }
+  if (!res.ok) throw await httpError('Gemini', res)
 
   const data = await res.json()
 

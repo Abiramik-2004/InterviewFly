@@ -1,4 +1,6 @@
+import { redactContact } from './redact'
 
+export { redactContact }
 import * as pdfjsLib from 'pdfjs-dist'
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import mammoth from 'mammoth/mammoth.browser'
@@ -32,15 +34,6 @@ export function clearResume() {
   } catch {
     /* ignore */
   }
-}
-
-export function redactContact(text: string): string {
-  return text
-    .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, '[email]')
-    .replace(/\+?\d[\d\s().-]{8,}\d/g, (m) => {
-      const digits = m.replace(/\D/g, '').length
-      return digits >= 10 && digits <= 15 ? '[phone]' : m
-    })
 }
 
 function tidy(text: string): string {

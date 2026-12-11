@@ -1,4 +1,7 @@
+
 import { getKey } from './keys'
+import { fetchWithRetry, httpError } from './http'
+
 export type Message = {
   role: 'system' | 'user' | 'assistant'
   content: string
@@ -13,40 +16,32 @@ export async function streamChat(
   onToken: (token: string) => void,
   signal?: AbortSignal
 ): Promise<void> {
-  const key = import.meta.env.VITE_GROQ_API_KEY
+  const key = await getKey('groq')
 
   if (!key) {
-    throw new Error('Missing VITE_GROQ_API_KEY in .env')
+    throw new Error('No Groq key yet. Add it in the Settings tab.')
   }
 
-  const res = await fetch(API_URL, {
-    method: 'POST',
-    signal,
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${key}`,
+  const res = await fetchWithRetry(
+    API_URL,
+    {
+      method: 'POST',
+      signal,
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${key}`,
+      },
+      body: JSON.stringify({
+        model: MODEL,
+        messages,
+        stream: true,
+        temperature: 0.7,
+      }),
     },
-    body: JSON.stringify({
-      model: MODEL,
-      messages,
-      stream: true,
-      temperature: 0.7,
-    }),
-  })
+    { timeoutMs: 0 }
+  )
 
-  if (!res.ok) {
-    const text = await res.text()
-
-    if (res.status === 401) {
-      throw new Error('Invalid Groq API key.')
-    }
-
-    if (res.status === 429) {
-      throw new Error('Rate limit reached. Wait a moment and try again.')
-    }
-
-    throw new Error(`Groq error ${res.status}: ${text}`)
-  }
+  if (!res.ok) throw await httpError('Groq', res)
 
   if (!res.body) {
     throw new Error('Groq returned an empty response.')
@@ -78,9 +73,7 @@ export async function streamChat(
       try {
         const token = JSON.parse(data).choices?.[0]?.delta?.content
 
-        if (token) {
-          onToken(token)
-        }
+        if (token) onToken(token)
       } catch {
         // Ignore malformed chunks.
       }
@@ -94,9 +87,12 @@ export async function completeChat(
   opts: { json?: boolean; temperature?: number } = {}
 ): Promise<string> {
   const key = await getKey('groq')
-  if (!key) throw new Error('No Groq key yet. Add it in the Settings tab.')
 
-  const res = await fetch(API_URL, {
+  if (!key) {
+    throw new Error('No Groq key yet. Add it in the Settings tab.')
+  }
+
+  const res = await fetchWithRetry(API_URL, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -112,17 +108,7 @@ export async function completeChat(
     }),
   })
 
-  if (!res.ok) {
-    if (res.status === 401) {
-      throw new Error('Invalid Groq API key.')
-    }
-
-    if (res.status === 429) {
-      throw new Error('Rate limit reached. Wait a moment and try again.')
-    }
-
-    throw new Error(`Groq error ${res.status}: ${await res.text()}`)
-  }
+  if (!res.ok) throw await httpError('Groq', res)
 
   const data = await res.json()
 

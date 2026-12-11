@@ -9,6 +9,7 @@ import ResumePanel from './components/ResumePanel'
 import ProblemHelper from './components/ProblemHelper'
 import Settings from './components/Settings'
 import { saveSession } from './lib/storage'
+import { useOnline } from './hooks/useOnline'
 import type { Config, Round } from './lib/interview'
 
 type Tab = 'interview' | 'helper' | 'history' | 'resume' | 'chat' | 'settings'
@@ -30,6 +31,8 @@ export default function App() {
   const [rounds, setRounds] = useState<Round[]>([])
   const [saved, setSaved] = useState(true)
 
+  const online = useOnline()
+
   return (
     <div className="bg-slate-900 text-white min-h-screen">
       <nav className="h-12 border-b border-slate-700 flex px-4 overflow-x-auto">
@@ -47,6 +50,12 @@ export default function App() {
           </button>
         ))}
       </nav>
+
+      {!online && (
+        <p className="bg-yellow-900 text-yellow-200 text-sm text-center py-2">
+          You're offline. The AI and voice features need an internet connection.
+        </p>
+      )}
 
       {tab === 'chat' && (
         <div className="h-[calc(100vh-3rem)]">
