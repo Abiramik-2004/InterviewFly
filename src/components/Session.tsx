@@ -190,7 +190,7 @@ export default function Session({ config, onFinish, onQuit }: Props) {
 
   return (
     <div className="max-w-3xl mx-auto p-6 space-y-5">
-      <div className="flex justify-between items-center text-sm text-slate-400">
+      <div className="flex justify-between items-center text-sm text-slate-300/80">
         <span>
           {config.type} · {config.difficulty} · Question{' '}
           {Math.min(number, config.totalQuestions)} of {config.totalQuestions}
@@ -201,15 +201,15 @@ export default function Session({ config, onFinish, onQuit }: Props) {
         </button>
       </div>
 
-      <div className="bg-slate-800 rounded-xl p-4 min-h-[5rem]">
+      <div className="glass rounded-2xl p-4 min-h-[5rem]">
         {loading === 'question' ? (
-          <p className="text-slate-400">
+          <p className="text-slate-300/80">
             Interviewer is thinking…
           </p>
         ) : (
           <>
             {speaking && (
-              <p className="text-xs text-blue-400 mb-2">
+              <p className="text-xs text-green-400 mb-2">
                 🔊 Interviewer is speaking…
               </p>
             )}
@@ -265,7 +265,7 @@ export default function Session({ config, onFinish, onQuit }: Props) {
         disabled={inputLocked}
         rows={10}
         placeholder={placeholder}
-        className="w-full bg-slate-800 rounded-lg p-3 font-mono text-sm outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-60"
+        className="w-full glass-input p-3 font-mono text-sm outline-none  disabled:opacity-60"
       />
 
       <div className="flex items-center gap-3 min-h-[2.5rem]">
@@ -275,8 +275,8 @@ export default function Session({ config, onFinish, onQuit }: Props) {
             disabled={inputLocked}
             className={`px-4 py-2 rounded-lg disabled:opacity-40 ${
               mic.listening
-                ? 'bg-red-600 hover:bg-red-500'
-                : 'bg-slate-700 hover:bg-slate-600'
+                ? 'btn-danger'
+                : 'btn-glass'
             }`}
           >
             {mic.listening
@@ -298,7 +298,7 @@ export default function Session({ config, onFinish, onQuit }: Props) {
       </div>
 
       {mic.interim && (
-        <p className="text-sm text-slate-400 italic">
+        <p className="text-sm text-slate-300/80 italic">
           {mic.interim}
         </p>
       )}
@@ -321,7 +321,7 @@ export default function Session({ config, onFinish, onQuit }: Props) {
           onClick={() =>
             loadQuestion(rounds.map((r) => r.question))
           }
-          className="bg-slate-700 hover:bg-slate-600 px-4 py-2 rounded-lg text-sm"
+          className="btn-glass px-4 py-2 rounded-lg text-sm"
         >
           Try again
         </button>
@@ -331,7 +331,7 @@ export default function Session({ config, onFinish, onQuit }: Props) {
         <button
           onClick={submit}
           disabled={!answer.trim() || loading !== '' || !question}
-          className="bg-blue-600 hover:bg-blue-500 disabled:opacity-40 px-5 py-2 rounded-lg"
+          className="btn-primary disabled:opacity-40 px-5 py-2 rounded-lg"
         >
           {loading === 'evaluating'
             ? 'Evaluating…'
@@ -339,7 +339,7 @@ export default function Session({ config, onFinish, onQuit }: Props) {
         </button>
       ) : (
         <div className="space-y-4">
-          <div className="bg-slate-800 rounded-xl p-4 space-y-3">
+          <div className="glass rounded-2xl p-4 space-y-3">
             <p className="text-xl font-bold">
               Score:{' '}
               <span
@@ -356,7 +356,7 @@ export default function Session({ config, onFinish, onQuit }: Props) {
             </p>
 
             {/* Display topic only after grading */}
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-slate-300/80">
               Topic: {topic}
             </p>
 
@@ -385,7 +385,7 @@ export default function Session({ config, onFinish, onQuit }: Props) {
             </div>
           </div>
 
-          <details className="bg-slate-800 rounded-xl p-4">
+          <details className="glass rounded-2xl p-4">
             <summary className="cursor-pointer font-semibold">
               Model answer
             </summary>
@@ -399,7 +399,7 @@ export default function Session({ config, onFinish, onQuit }: Props) {
 
           <button
             onClick={next}
-            className="bg-blue-600 hover:bg-blue-500 px-5 py-2 rounded-lg"
+            className="btn-primary px-5 py-2 rounded-lg"
           >
             {number >= config.totalQuestions
               ? 'Finish'

@@ -24,11 +24,11 @@ export default function Summary({ rounds, onRestart }: Props) {
 
       <div className="space-y-3">
         {rounds.map((r, i) => (
-          <div key={i} className="bg-slate-800 rounded-xl p-4">
+          <div key={i} className="glass rounded-2xl p-4">
             <div className="flex justify-between gap-4">
               <p className="font-semibold">
                 Q{i + 1}{' '}
-                <span className="text-xs text-slate-400 font-normal">· {r.topic}</span>
+                <span className="text-xs text-slate-300/80 font-normal">· {r.topic}</span>
               </p>
               <p className={`font-bold ${scoreText(r.feedback.score)}`}>
                 {r.feedback.score}/10
@@ -41,14 +41,14 @@ export default function Summary({ rounds, onRestart }: Props) {
         ))}
       </div>
 
-      <p className="text-sm text-slate-400">
+      <p className="text-sm text-slate-300/80">
         This interview was saved automatically. Open the History tab to review your
         answers and feedback in detail.
       </p>
 
       <button
         onClick={onRestart}
-        className="bg-blue-600 hover:bg-blue-500 px-5 py-2 rounded-lg"
+        className="btn-primary px-5 py-2 rounded-lg"
       >
         New interview
       </button>

@@ -161,7 +161,7 @@ export default function History() {
 
   if (sessions.length === 0) {
     return (
-      <div className="max-w-3xl mx-auto p-6 text-center text-slate-400 mt-16">
+      <div className="max-w-3xl mx-auto p-6 text-center text-slate-300/80 mt-16">
         <p className="text-lg">No interviews yet.</p>
 
         <p className="text-sm mt-1">
@@ -189,8 +189,8 @@ export default function History() {
               onClick={() => setFilter(f)}
               className={`px-3 py-1 rounded-lg text-sm border ${
                 filter === f
-                  ? 'bg-blue-600 border-blue-500'
-                  : 'bg-slate-800 border-slate-700 hover:border-slate-500'
+                  ? 'pill-active'
+                  : 'btn-glass'
               }`}
             >
               {f}
@@ -200,41 +200,41 @@ export default function History() {
       </div>
 
       {shown.length === 0 ? (
-        <p className="text-slate-400">
+        <p className="text-slate-300/80">
           No {filter} interviews yet.
         </p>
       ) : (
         <>
           <div className="grid grid-cols-3 gap-3 text-center">
-            <div className="bg-slate-800 rounded-xl p-3">
+            <div className="glass rounded-2xl p-3">
               <p className="text-2xl font-bold">
                 {shown.length}
               </p>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-slate-300/80">
                 Interviews
               </p>
             </div>
 
-            <div className="bg-slate-800 rounded-xl p-3">
+            <div className="glass rounded-2xl p-3">
               <p className="text-2xl font-bold">
                 {answerCount}
               </p>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-slate-300/80">
                 Answers
               </p>
             </div>
 
-            <div className="bg-slate-800 rounded-xl p-3">
+            <div className="glass rounded-2xl p-3">
               <p className={`text-2xl font-bold ${scoreText(overall)}`}>
                 {overall.toFixed(1)}
               </p>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-slate-300/80">
                 Average score
               </p>
             </div>
           </div>
 
-          <section className="bg-slate-800 rounded-xl p-4">
+          <section className="glass rounded-2xl p-4">
             <p className="font-semibold mb-2">
               Score trend (last 20 interviews)
             </p>
@@ -242,13 +242,13 @@ export default function History() {
             <TrendChart sessions={shown} />
           </section>
 
-          <section className="bg-slate-800 rounded-xl p-4 space-y-3">
+          <section className="glass rounded-2xl p-4 space-y-3">
             <div>
               <p className="font-semibold">
                 Topics, weakest first
               </p>
 
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-slate-300/80">
                 Scores are AI-graded, and topics with only
                 1–2 answers are noisy. Look for patterns
                 over several sessions.
@@ -260,13 +260,13 @@ export default function History() {
                 <div className="flex justify-between mb-1">
                   <span>{t.topic}</span>
 
-                  <span className="text-slate-400">
+                  <span className="text-slate-300/80">
                     {t.avg.toFixed(1)}/10 · {t.count} answer
                     {t.count === 1 ? '' : 's'}
                   </span>
                 </div>
 
-                <div className="h-2 bg-slate-700 rounded">
+                <div className="h-2 bg-white/10 rounded-full overflow-hidden">
                   <div
                     className={`h-2 rounded ${scoreBar(t.avg)}`}
                     style={{ width: `${t.avg * 10}%` }}
@@ -284,7 +284,7 @@ export default function History() {
             {shown.map((s) => (
               <details
                 key={s.id}
-                className="bg-slate-800 rounded-xl p-4"
+                className="glass rounded-2xl p-4"
               >
                 <summary className="cursor-pointer flex justify-between gap-4">
                   <span>
@@ -301,10 +301,10 @@ export default function History() {
                   {s.rounds.map((r, i) => (
                     <div
                       key={i}
-                      className="space-y-2 border-t border-slate-700 pt-4"
+                      className="space-y-2 border-t border-white/10 pt-4"
                     >
                       <div className="flex justify-between text-sm">
-                        <span className="text-slate-400">
+                        <span className="text-slate-300/80">
                           Q{i + 1} · {r.topic || 'General'}
                         </span>
 
@@ -319,11 +319,11 @@ export default function History() {
                         </ReactMarkdown>
                       </div>
 
-                      <p className="text-xs text-slate-400">
+                      <p className="text-xs text-slate-300/80">
                         Your answer
                       </p>
 
-                      <p className="text-sm whitespace-pre-wrap bg-slate-900 rounded-lg p-3">
+                      <p className="text-sm whitespace-pre-wrap glass-input rounded-lg p-3">
                         {r.answer || '(no answer)'}
                       </p>
 
@@ -363,7 +363,7 @@ export default function History() {
       <div className="flex gap-4 flex-wrap text-sm pt-2">
         <button
           onClick={() => exportJson(sessions)}
-          className="text-slate-400 hover:text-white"
+          className="text-slate-300/80 hover:text-white"
         >
           Export all as JSON
         </button>

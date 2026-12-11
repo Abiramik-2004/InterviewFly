@@ -62,7 +62,7 @@ export default function ResumePanel() {
     <div className="max-w-3xl mx-auto p-6 space-y-5">
       <div>
         <h2 className="text-2xl font-bold">Your resume</h2>
-        <p className="text-sm text-slate-400 mt-1">
+        <p className="text-sm text-slate-300/80 mt-1">
           The text is extracted in your browser and saved only on this device.
           When you turn on "Personalize with my resume" in a mock interview,
           this text is sent to Groq along with the question request.
@@ -79,10 +79,10 @@ export default function ResumePanel() {
           accept=".pdf,.docx,.txt"
           onChange={(e) => onFile(e.target.files?.[0])}
           disabled={busy}
-          className="text-sm file:mr-3 file:px-4 file:py-2 file:rounded-lg file:border-0 file:bg-slate-700 hover:file:bg-slate-600 file:text-white file:cursor-pointer"
+          className="text-sm file:mr-3 file:px-4 file:py-2 file:rounded-lg file:border-0 file:bg-white/10 hover:file:bg-white/20 file:text-white file:cursor-pointer"
         />
         {busy && (
-          <span className="text-sm text-slate-400">Reading file…</span>
+          <span className="text-sm text-slate-300/80">Reading file…</span>
         )}
       </div>
 
@@ -94,7 +94,7 @@ export default function ResumePanel() {
         }}
         rows={16}
         placeholder="Import a file above, or paste your resume text here…"
-        className="w-full bg-slate-800 rounded-lg p-3 text-sm outline-none focus:ring-2 focus:ring-blue-500"
+        className="w-full glass-input p-3 text-sm outline-none "
       />
 
       <p className="text-xs text-slate-500 -mt-3">
@@ -108,7 +108,7 @@ export default function ResumePanel() {
         <button
           onClick={save}
           disabled={!dirty || !text.trim()}
-          className="bg-blue-600 hover:bg-blue-500 disabled:opacity-40 px-5 py-2 rounded-lg"
+          className="btn-primary disabled:opacity-40 px-5 py-2 rounded-lg"
         >
           Save
         </button>
@@ -119,7 +119,7 @@ export default function ResumePanel() {
             setMsg('Contact details removed. Click Save to keep the change.')
           }}
           disabled={!text}
-          className="bg-slate-700 hover:bg-slate-600 disabled:opacity-40 px-4 py-2 rounded-lg text-sm"
+          className="btn-glass disabled:opacity-40 px-4 py-2 rounded-lg text-sm"
         >
           Remove emails &amp; phones again
         </button>

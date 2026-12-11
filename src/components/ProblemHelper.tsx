@@ -121,7 +121,7 @@ export default function ProblemHelper() {
       <div>
         <h2 className="text-2xl font-bold">Problem helper</h2>
 
-        <p className="text-sm text-slate-400 mt-1">
+        <p className="text-sm text-slate-300/80 mt-1">
           Stuck on a practice problem? Paste or upload a screenshot and get
           a hint, an approach, or a full solution. The image is sent to
           Google Gemini. Check that it doesn't show anything private
@@ -144,8 +144,8 @@ export default function ProblemHelper() {
         }}
         className={`block border-2 border-dashed rounded-xl p-6 text-center cursor-pointer ${
           dragging
-            ? 'border-blue-500 bg-slate-800'
-            : 'border-slate-700 hover:border-slate-500'
+            ? 'border-green-400/60 glass'
+            : 'border-white/15 hover:border-white/30 backdrop-blur-sm'
         }`}
       >
         <input
@@ -166,10 +166,10 @@ export default function ProblemHelper() {
             className="max-h-72 mx-auto rounded-lg"
           />
         ) : (
-          <p className="text-slate-400">
+          <p className="text-slate-300/80">
             Drop an image here, click to choose one, or press{' '}
-            <kbd className="px-1 bg-slate-700 rounded">Ctrl</kbd>+
-            <kbd className="px-1 bg-slate-700 rounded">V</kbd> to paste a
+            <kbd className="px-1 bg-white/10 border border-white/15 rounded">Ctrl</kbd>+
+            <kbd className="px-1 bg-white/10 border border-white/15 rounded">V</kbd> to paste a
             screenshot.
             <br />
             <span className="text-xs">
@@ -185,14 +185,14 @@ export default function ProblemHelper() {
             setImage(null)
             setResult('')
           }}
-          className="text-sm text-slate-400 hover:text-white"
+          className="text-sm text-slate-300/80 hover:text-white"
         >
           Remove image
         </button>
       )}
 
       <section className="space-y-2">
-        <p className="text-slate-400 text-sm">How much help?</p>
+        <p className="text-slate-300/80 text-sm">How much help?</p>
 
         <div className="flex flex-wrap gap-2">
           {(Object.keys(MODES) as Mode[]).map((m) => (
@@ -201,8 +201,8 @@ export default function ProblemHelper() {
               onClick={() => setMode(m)}
               className={`px-4 py-2 rounded-lg border text-sm ${
                 mode === m
-                  ? 'bg-blue-600 border-blue-500'
-                  : 'bg-slate-800 border-slate-700 hover:border-slate-500'
+                  ? 'pill-active'
+                  : 'btn-glass'
               }`}
             >
               {MODES[m].label}
@@ -215,7 +215,7 @@ export default function ProblemHelper() {
 
       {mode === 'solution' && (
         <section className="space-y-2">
-          <p className="text-slate-400 text-sm">Language</p>
+          <p className="text-slate-300/80 text-sm">Language</p>
 
           <div className="flex flex-wrap gap-2">
             {LANGUAGES.map((l) => (
@@ -224,8 +224,8 @@ export default function ProblemHelper() {
                 onClick={() => setLanguage(l)}
                 className={`px-3 py-1 rounded-lg border text-sm ${
                   language === l
-                    ? 'bg-blue-600 border-blue-500'
-                    : 'bg-slate-800 border-slate-700 hover:border-slate-500'
+                    ? 'pill-active'
+                    : 'btn-glass'
                 }`}
               >
                 {l}
@@ -240,14 +240,14 @@ export default function ProblemHelper() {
         onChange={(e) => setNote(e.target.value)}
         rows={2}
         placeholder="Optional: what have you tried, or what confuses you?"
-        className="w-full bg-slate-800 rounded-lg p-3 text-sm outline-none focus:ring-2 focus:ring-blue-500"
+        className="w-full glass-input p-3 text-sm outline-none "
       />
 
       <div className="flex gap-3">
         <button
           onClick={analyze}
           disabled={!image || loading}
-          className="bg-blue-600 hover:bg-blue-500 disabled:opacity-40 px-5 py-2 rounded-lg"
+          className="btn-primary disabled:opacity-40 px-5 py-2 rounded-lg"
         >
           {loading ? 'Analyzing…' : 'Analyze'}
         </button>
@@ -255,7 +255,7 @@ export default function ProblemHelper() {
         {loading && (
           <button
             onClick={() => abortRef.current?.abort()}
-            className="bg-red-600 hover:bg-red-500 px-4 rounded-lg"
+            className="btn-danger px-4 rounded-lg"
           >
             Cancel
           </button>
@@ -265,7 +265,7 @@ export default function ProblemHelper() {
       {error && <p className="text-red-400 text-sm">{error}</p>}
 
       {result && (
-        <div className="bg-slate-800 rounded-xl p-4 prose prose-invert prose-sm max-w-none">
+        <div className="glass rounded-2xl p-4 prose prose-invert prose-sm max-w-none">
           <ReactMarkdown rehypePlugins={[rehypeHighlight]}>
             {result}
           </ReactMarkdown>

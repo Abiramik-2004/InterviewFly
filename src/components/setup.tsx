@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import type { Config, Difficulty, InterviewType } from '../lib/interview'
 import { loadResume } from '../lib/resume'
+import PhotoSlot from './PhotoSlot'
 
 const TYPES: InterviewType[] = ['DSA', 'System Design', 'Behavioral']
 const LEVELS: Difficulty[] = ['Easy', 'Medium', 'Hard']
@@ -20,8 +21,8 @@ function Pill({
       onClick={onClick}
       className={`px-4 py-2 rounded-lg border ${
         active
-          ? 'bg-blue-600 border-blue-500'
-          : 'bg-slate-800 border-slate-700 hover:border-slate-500'
+          ? 'pill-active'
+          : 'btn-glass'
       }`}
     >
       {children}
@@ -37,11 +38,31 @@ export default function Setup({ onStart }: { onStart: (c: Config) => void }) {
   const [useResume, setUseResume] = useState(hasResume)
 
   return (
-    <div className="max-w-xl mx-auto p-6 space-y-6">
+    <div className="max-w-5xl mx-auto px-6 py-12 grid lg:grid-cols-2 gap-10 items-center">
+      <div className="space-y-6 lg:col-span-2 text-center max-w-2xl mx-auto">
+        <span className="glass inline-block !rounded-full px-4 py-1 text-xs text-green-300">
+          AI-powered mock interviews
+        </span>
+        <h1 className="text-5xl md:text-6xl font-semibold tracking-tight text-gradient">
+          Practise like it's the real thing
+        </h1>
+        <p className="text-slate-300/80">
+          Answer by text or voice, get instant scoring and a model answer for every question.
+        </p>
+      </div>
+
+      <PhotoSlot
+        name="hero-candidate"
+        alt="Confident candidate preparing for an interview"
+        hint="Professional photo: smiling candidate at a laptop, soft natural light"
+        className="hidden lg:block h-[520px]"
+      />
+
+    <div className="glass-strong p-8 space-y-6">
       <h2 className="text-2xl font-bold">Start a mock interview</h2>
 
       <section className="space-y-2">
-        <p className="text-slate-400 text-sm">Interview type</p>
+        <p className="text-slate-300/80 text-sm">Interview type</p>
         <div className="flex gap-2 flex-wrap">
           {TYPES.map((t) => (
             <Pill
@@ -56,7 +77,7 @@ export default function Setup({ onStart }: { onStart: (c: Config) => void }) {
       </section>
 
       <section className="space-y-2">
-        <p className="text-slate-400 text-sm">Difficulty</p>
+        <p className="text-slate-300/80 text-sm">Difficulty</p>
         <div className="flex gap-2">
           {LEVELS.map((l) => (
             <Pill
@@ -71,7 +92,7 @@ export default function Setup({ onStart }: { onStart: (c: Config) => void }) {
       </section>
 
       <section className="space-y-2">
-        <p className="text-slate-400 text-sm">Number of questions</p>
+        <p className="text-slate-300/80 text-sm">Number of questions</p>
         <div className="flex gap-2">
           {[1, 3, 5].map((n) => (
             <Pill
@@ -112,10 +133,11 @@ export default function Setup({ onStart }: { onStart: (c: Config) => void }) {
             useResume: useResume && hasResume,
           })
         }
-        className="w-full bg-blue-600 hover:bg-blue-500 py-3 rounded-lg font-semibold"
+        className="w-full btn-primary py-3 text-base"
       >
         Start interview
       </button>
+    </div>
     </div>
   )
 }

@@ -34,31 +34,38 @@ export default function App() {
   const online = useOnline()
 
   return (
-    <div className="bg-slate-900 text-white min-h-screen">
-      <nav className="h-12 border-b border-slate-700 flex px-4 overflow-x-auto">
+    <div className="app-bg text-white">
+      <div className="grid-overlay" />
+      <div className="sticky top-0 z-20 px-4 pt-3">
+        <nav className="glass-strong !rounded-full h-14 flex items-center gap-1 px-3 overflow-x-auto max-w-5xl mx-auto">
+          <span className="flex items-center gap-2 pl-2 pr-4 font-bold text-lg tracking-tight">
+            <span className="text-green-400 text-xl">✈</span>
+            <span className="text-gradient">InterviewFly</span>
+          </span>
         {TABS.map((t) => (
           <button
             key={t.id}
             onClick={() => setTab(t.id)}
-            className={`px-4 h-full whitespace-nowrap ${
+            className={`px-4 py-1.5 rounded-full text-sm whitespace-nowrap transition ${
               tab === t.id
-                ? 'border-b-2 border-blue-500 text-white'
-                : 'text-slate-400 hover:text-white'
+                ? 'pill-active'
+                : 'text-slate-300/80 hover:text-white hover:bg-white/10'
             }`}
           >
             {t.label}
           </button>
         ))}
-      </nav>
+        </nav>
+      </div>
 
       {!online && (
-        <p className="bg-yellow-900 text-yellow-200 text-sm text-center py-2">
+        <p className="bg-yellow-500/15 border-y border-yellow-400/30 text-yellow-200 text-sm text-center py-2 backdrop-blur">
           You're offline. The AI and voice features need an internet connection.
         </p>
       )}
 
       {tab === 'chat' && (
-        <div className="h-[calc(100vh-3rem)]">
+        <div className="h-[calc(100vh-5rem)] max-w-4xl mx-auto">
           <Chat />
         </div>
       )}

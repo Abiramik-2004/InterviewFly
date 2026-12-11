@@ -2,10 +2,10 @@ import { redactContact } from './redact'
 
 export { redactContact }
 import * as pdfjsLib from 'pdfjs-dist'
-import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
+import PdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?worker'
 import mammoth from 'mammoth/mammoth.browser'
 
-pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl
+pdfjsLib.GlobalWorkerOptions.workerPort = new PdfWorker()
 
 const KEY = 'interview-coach:resume:v1'
 export const MAX_RESUME_CHARS = 8000

@@ -42,13 +42,13 @@ export default function ImportButton({ onDone }: { onDone: () => void }) {
 
       <button
         onClick={() => inputRef.current?.click()}
-        className="text-slate-400 hover:text-white"
+        className="text-slate-300/80 hover:text-white"
       >
         Import from JSON
       </button>
 
       {message && (
-        <span className="text-xs text-slate-400">{message}</span>
+        <span className="text-xs text-slate-300/80">{message}</span>
       )}
     </span>
   )

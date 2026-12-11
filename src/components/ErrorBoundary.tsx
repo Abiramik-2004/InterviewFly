@@ -28,13 +28,13 @@ export default class ErrorBoundary extends Component<Props, State> {
     }
 
     return (
-      <div className="min-h-screen bg-slate-900 text-white flex items-center justify-center p-6">
-        <div className="max-w-md space-y-4 text-center">
+      <div className="app-bg text-white flex items-center justify-center p-6">
+        <div className="max-w-md space-y-4 text-center glass-strong p-8">
           <h1 className="text-2xl font-bold">
             Something went wrong
           </h1>
 
-          <p className="text-slate-400 text-sm">
+          <p className="text-slate-300/80 text-sm">
             The screen hit an unexpected error. Your saved interviews,
             resume and keys are not affected.
           </p>
@@ -46,14 +46,14 @@ export default class ErrorBoundary extends Component<Props, State> {
           <div className="flex justify-center gap-3">
             <button
               onClick={() => this.setState({ error: null })}
-              className="bg-slate-700 hover:bg-slate-600 px-4 py-2 rounded-lg"
+              className="btn-glass px-4 py-2 rounded-lg"
             >
               Try again
             </button>
 
             <button
               onClick={() => window.location.reload()}
-              className="bg-blue-600 hover:bg-blue-500 px-4 py-2 rounded-lg"
+              className="btn-primary px-4 py-2 rounded-lg"
             >
               Reload app
             </button>
