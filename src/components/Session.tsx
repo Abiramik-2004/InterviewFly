@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import rehypeHighlight from 'rehype-highlight'
 import 'highlight.js/styles/github-dark.css'
+
 import {
   evaluateAnswer,
   generateQuestion,
@@ -10,6 +11,7 @@ import {
   type Feedback,
   type Round,
 } from '../lib/interview'
+
 import { useSpeechRecognition } from '../hooks/useSpeechRecognition'
 import { speak, stopSpeaking } from '../lib/speech'
 
@@ -22,6 +24,7 @@ type Props = {
 export default function Session({ config, onFinish, onQuit }: Props) {
   const [rounds, setRounds] = useState<Round[]>([])
   const [question, setQuestion] = useState('')
+  const [topic, setTopic] = useState('')
   const [answer, setAnswer] = useState('')
   const [feedback, setFeedback] = useState<Feedback | null>(null)
   const [loading, setLoading] = useState<'' | 'question' | 'evaluating'>('')
@@ -29,6 +32,7 @@ export default function Session({ config, onFinish, onQuit }: Props) {
   const [voiceOut, setVoiceOut] = useState(true)
   const [autoListen, setAutoListen] = useState(true)
   const [speaking, setSpeaking] = useState(false)
+
   const started = useRef(false)
 
   const number = rounds.length + 1
@@ -47,7 +51,10 @@ export default function Session({ config, onFinish, onQuit }: Props) {
     setError('')
 
     try {
-      setQuestion(await generateQuestion(config, previous))
+      const q = await generateQuestion(config, previous)
+
+      setQuestion(q.text)
+      setTopic(q.topic)
     } catch (e) {
       setError((e as Error).message)
     } finally {
@@ -58,6 +65,7 @@ export default function Session({ config, onFinish, onQuit }: Props) {
   // Guard against React StrictMode running effects twice in dev
   useEffect(() => {
     if (started.current) return
+
     started.current = true
     loadQuestion([])
   }, [])
@@ -70,7 +78,10 @@ export default function Session({ config, onFinish, onQuit }: Props) {
 
     speak(question, () => {
       setSpeaking(false)
-      if (autoListen && mic.supported) mic.start()
+
+      if (autoListen && mic.supported) {
+        mic.start()
+      }
     })
 
     return () => {
@@ -92,7 +103,10 @@ export default function Session({ config, onFinish, onQuit }: Props) {
   function replay() {
     mic.stop()
     setSpeaking(true)
-    speak(question, () => setSpeaking(false))
+
+    speak(question, () => {
+      setSpeaking(false)
+    })
   }
 
   async function submit() {
@@ -103,7 +117,9 @@ export default function Session({ config, onFinish, onQuit }: Props) {
     setError('')
 
     try {
-      setFeedback(await evaluateAnswer(config, question, answer.trim()))
+      setFeedback(
+        await evaluateAnswer(config, question, answer.trim())
+      )
     } catch (e) {
       setError((e as Error).message)
     } finally {
@@ -116,7 +132,12 @@ export default function Session({ config, onFinish, onQuit }: Props) {
 
     const updated = [
       ...rounds,
-      { question, answer: answer.trim(), feedback },
+      {
+        question,
+        topic,
+        answer: answer.trim(),
+        feedback,
+      },
     ]
 
     setRounds(updated)
@@ -129,6 +150,8 @@ export default function Session({ config, onFinish, onQuit }: Props) {
     setAnswer('')
     setFeedback(null)
     setQuestion('')
+    setTopic('')
+
     await loadQuestion(updated.map((r) => r.question))
   }
 
@@ -154,6 +177,7 @@ export default function Session({ config, onFinish, onQuit }: Props) {
           {config.type} · {config.difficulty} · Question{' '}
           {Math.min(number, config.totalQuestions)} of {config.totalQuestions}
         </span>
+
         <button onClick={quit} className="hover:text-white">
           Quit
         </button>
@@ -161,7 +185,9 @@ export default function Session({ config, onFinish, onQuit }: Props) {
 
       <div className="bg-slate-800 rounded-xl p-4 min-h-[5rem]">
         {loading === 'question' ? (
-          <p className="text-slate-400">Interviewer is thinking…</p>
+          <p className="text-slate-400">
+            Interviewer is thinking…
+          </p>
         ) : (
           <>
             {speaking && (
@@ -169,6 +195,7 @@ export default function Session({ config, onFinish, onQuit }: Props) {
                 🔊 Interviewer is speaking…
               </p>
             )}
+
             <div className="prose prose-invert prose-sm max-w-none">
               <ReactMarkdown rehypePlugins={[rehypeHighlight]}>
                 {question}
@@ -185,6 +212,7 @@ export default function Session({ config, onFinish, onQuit }: Props) {
             checked={voiceOut}
             onChange={(e) => {
               setVoiceOut(e.target.checked)
+
               if (!e.target.checked) {
                 stopSpeaking()
                 setSpeaking(false)
@@ -233,7 +261,9 @@ export default function Session({ config, onFinish, onQuit }: Props) {
                 : 'bg-slate-700 hover:bg-slate-600'
             }`}
           >
-            {mic.listening ? '⏹ Stop mic' : '🎤 Speak your answer'}
+            {mic.listening
+              ? '⏹ Stop mic'
+              : '🎤 Speak your answer'}
           </button>
         ) : (
           <p className="text-sm text-yellow-400">
@@ -250,14 +280,34 @@ export default function Session({ config, onFinish, onQuit }: Props) {
       </div>
 
       {mic.interim && (
-        <p className="text-sm text-slate-400 italic">{mic.interim}</p>
+        <p className="text-sm text-slate-400 italic">
+          {mic.interim}
+        </p>
       )}
 
       {mic.error && (
-        <p className="text-red-400 text-sm">{mic.error}</p>
+        <p className="text-red-400 text-sm">
+          {mic.error}
+        </p>
       )}
 
-      {error && <p className="text-red-400 text-sm">{error}</p>}
+      {error && (
+        <p className="text-red-400 text-sm">
+          {error}
+        </p>
+      )}
+
+      {/* Retry question if AI generation fails */}
+      {error && !question && loading === '' && (
+        <button
+          onClick={() =>
+            loadQuestion(rounds.map((r) => r.question))
+          }
+          className="bg-slate-700 hover:bg-slate-600 px-4 py-2 rounded-lg text-sm"
+        >
+          Try again
+        </button>
+      )}
 
       {!feedback ? (
         <button
@@ -265,7 +315,9 @@ export default function Session({ config, onFinish, onQuit }: Props) {
           disabled={!answer.trim() || loading !== '' || !question}
           className="bg-blue-600 hover:bg-blue-500 disabled:opacity-40 px-5 py-2 rounded-lg"
         >
-          {loading === 'evaluating' ? 'Evaluating…' : 'Submit answer'}
+          {loading === 'evaluating'
+            ? 'Evaluating…'
+            : 'Submit answer'}
         </button>
       ) : (
         <div className="space-y-4">
@@ -285,8 +337,16 @@ export default function Session({ config, onFinish, onQuit }: Props) {
               </span>
             </p>
 
+            {/* Display topic only after grading */}
+            <p className="text-xs text-slate-400">
+              Topic: {topic}
+            </p>
+
             <div>
-              <p className="font-semibold text-green-400">Strengths</p>
+              <p className="font-semibold text-green-400">
+                Strengths
+              </p>
+
               <ul className="list-disc ml-5 text-sm">
                 {feedback.strengths.map((s, i) => (
                   <li key={i}>{s}</li>
@@ -295,7 +355,10 @@ export default function Session({ config, onFinish, onQuit }: Props) {
             </div>
 
             <div>
-              <p className="font-semibold text-yellow-400">To improve</p>
+              <p className="font-semibold text-yellow-400">
+                To improve
+              </p>
+
               <ul className="list-disc ml-5 text-sm">
                 {feedback.improvements.map((s, i) => (
                   <li key={i}>{s}</li>
@@ -308,6 +371,7 @@ export default function Session({ config, onFinish, onQuit }: Props) {
             <summary className="cursor-pointer font-semibold">
               Model answer
             </summary>
+
             <div className="prose prose-invert prose-sm max-w-none mt-3">
               <ReactMarkdown rehypePlugins={[rehypeHighlight]}>
                 {feedback.modelAnswer}
@@ -319,7 +383,9 @@ export default function Session({ config, onFinish, onQuit }: Props) {
             onClick={next}
             className="bg-blue-600 hover:bg-blue-500 px-5 py-2 rounded-lg"
           >
-            {number >= config.totalQuestions ? 'Finish' : 'Next question'}
+            {number >= config.totalQuestions
+              ? 'Finish'
+              : 'Next question'}
           </button>
         </div>
       )}
