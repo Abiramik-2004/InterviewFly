@@ -78,7 +78,7 @@ export default function Chat() {
   }
 
   return (
-    <div className="flex flex-col h-screen max-w-3xl mx-auto">
+    <div className="flex flex-col h-full max-w-3xl mx-auto">
 
       <header className="p-4 border-b border-slate-700 flex justify-between items-center">
         <h1 className="text-lg font-semibold">
@@ -175,4 +175,3 @@ export default function Chat() {
     </div>
   )
 }
-
