@@ -14,6 +14,7 @@ import {
 import { topicStats } from '../lib/stats'
 import { INTERVIEW_TYPES, type InterviewType } from '../lib/interviewTypes'
 import ImportButton from './ImportButton'
+import FeedbackCard from './FeedbackCard'
 
 const FILTERS: ('All' | InterviewType)[] = ['All', ...INTERVIEW_TYPES]
 
@@ -296,7 +297,7 @@ export default function History() {
                   {s.rounds.map((r, i) => (
                     <div
                       key={i}
-                      className="space-y-2 border-t border-white/10 pt-4"
+                      className="space-y-3 border-t border-white/10 pt-4"
                     >
                       <div className="flex justify-between text-sm">
                         <span className="text-slate-300/80">
@@ -322,23 +323,7 @@ export default function History() {
                         {r.answer || '(no answer)'}
                       </p>
 
-                      <ul className="list-disc ml-5 text-sm text-yellow-300">
-                        {r.feedback.improvements.map((x, j) => (
-                          <li key={j}>{x}</li>
-                        ))}
-                      </ul>
-
-                      <details>
-                        <summary className="cursor-pointer text-sm text-slate-300">
-                          Model answer
-                        </summary>
-
-                        <div className="prose prose-invert prose-sm max-w-none mt-2">
-                          <ReactMarkdown rehypePlugins={[rehypeHighlight]}>
-                            {r.feedback.modelAnswer}
-                          </ReactMarkdown>
-                        </div>
-                      </details>
+                      <FeedbackCard feedback={r.feedback} />
                     </div>
                   ))}
 

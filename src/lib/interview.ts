@@ -1,6 +1,6 @@
 import { MAX_RESUME_CHARS, loadResume } from './resume'
 import { completeChat } from './groq'
-
+import { shapeAnswer, shortList } from './answerFormat'
 import { TYPE_INFO, type InterviewType } from './interviewTypes'
 
 export type { InterviewType }
@@ -80,11 +80,7 @@ The topic must be copied exactly from that list.`,
   }
 }
 
-export async function evaluateAnswer(
-  config: Config,
-  question: string,
-  answer: string
-): Promise<Feedback> {
+export async function evaluateAnswer(config: Config, question: string, answer: string): Promise<Feedback> {
   const raw = await completeChat(
     [
       {
@@ -93,34 +89,33 @@ export async function evaluateAnswer(
 Respond ONLY with a JSON object in exactly this shape:
 {
   "score": <integer 0-10>,
-  "strengths": [<short strings>],
-  "improvements": [<short strings>],
-  "modelAnswer": "<a strong answer in markdown; use fenced code blocks for code>"
+  "strengths": [<at most 3 short strings>],
+  "improvements": [<at most 3 short strings>],
+  "modelAnswer": "<the ideal answer>"
 }
 ${TYPE_INFO[config.type].gradingHint}
 Scoring: 0-3 mostly wrong or empty, 4-6 partially correct, 7-8 good, 9-10 excellent.
-If the answer is empty or irrelevant, give a low score and say so in "improvements".`,
+If the answer is empty or irrelevant, give a low score and say so in "improvements".
+
+Style rules (these override anything above about examples):
+- Use plain, simple language. Each strength or improvement is one short sentence.
+- "modelAnswer" is 2 to 5 short sentences, with no headings.
+- Include code, a query or an example ONLY if the question asks the candidate to write code, write a query, or predict the output of a snippet. Otherwise use no code blocks and no examples.`,
       },
-      {
-        role: 'user',
-        content: `Question:\n${question}\n\nCandidate's answer:\n${answer || '(no answer)'}`,
-      },
+      { role: 'user', content: `Question:\n${question}\n\nCandidate's answer:\n${answer || '(no answer)'}` },
     ],
     { json: true, temperature: 0.3 }
   )
 
   try {
     const p = JSON.parse(raw)
-
     return {
       score: Math.max(0, Math.min(10, Math.round(Number(p.score) || 0))),
-      strengths: Array.isArray(p.strengths) ? p.strengths.map(String) : [],
-      improvements: Array.isArray(p.improvements) ? p.improvements.map(String) : [],
-      modelAnswer: String(p.modelAnswer ?? ''),
+      strengths: shortList(p.strengths),
+      improvements: shortList(p.improvements),
+      modelAnswer: shapeAnswer(config.type, question, String(p.modelAnswer ?? '')),
     }
   } catch {
-    throw new Error(
-      'The AI returned an unreadable evaluation. Please try submitting again.'
-    )
+    throw new Error('The AI returned an unreadable evaluation. Please try submitting again.')
   }
 }
