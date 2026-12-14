@@ -1,6 +1,6 @@
 
 import type { Config, Round } from './interview'
-
+import { INTERVIEW_TYPES } from './interviewTypes'
 export type SessionRecord = {
   id: string
   date: string
@@ -11,7 +11,7 @@ export type SessionRecord = {
 
 const KEY = 'interview-coach:sessions:v1'
 export const MAX_SESSIONS = 200
-const TYPES = ['DSA', 'System Design', 'Behavioral'] as const
+const TYPES = INTERVIEW_TYPES
 const LEVELS = ['Easy', 'Medium', 'Hard'] as const
 
 type Obj = Record<string, unknown>

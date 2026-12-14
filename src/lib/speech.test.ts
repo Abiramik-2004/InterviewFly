@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { speak, stopSpeaking } from './speech'
+import { speak, stopSpeaking, stripForSpeech } from './speech'
 
 describe('speech utilities', () => {
   it('exports speak as a function', () => {
@@ -12,5 +12,17 @@ describe('speech utilities', () => {
 
   it('can stop speech without throwing', () => {
     expect(() => stopSpeaking()).not.toThrow()
+  })
+})
+
+describe('stripForSpeech', () => {
+  it('does not read out markdown tables', () => {
+    const out = stripForSpeech(
+      'Given this table:\n| id | name |\n|----|------|\n| 1 | Asha |\nWrite a query.'
+    )
+
+    expect(out).toContain('The table is shown on screen')
+    expect(out).not.toContain('Asha')
+    expect(out).toContain('Write a query')
   })
 })

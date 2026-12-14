@@ -4,6 +4,7 @@ let currentId = 0
 /** Remove markdown so the voice doesn't read symbols or whole code blocks. */
 export function stripForSpeech(md: string): string {
   return md
+        .replace(/(?:^[ \t]*\|.*\|[ \t]*\n?)+/gm, ' The table is shown on screen. ')
     .replace(/```[\s\S]*?```/g, ' The code is shown on screen. ')
     .replace(/`([^`]+)`/g, '$1')
     .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')

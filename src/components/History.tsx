@@ -12,15 +12,10 @@ import {
 } from '../lib/storage'
 
 import { topicStats } from '../lib/stats'
-import type { InterviewType } from '../lib/interview'
+import { INTERVIEW_TYPES, type InterviewType } from '../lib/interviewTypes'
 import ImportButton from './ImportButton'
 
-const FILTERS: ('All' | InterviewType)[] = [
-  'All',
-  'DSA',
-  'System Design',
-  'Behavioral',
-]
+const FILTERS: ('All' | InterviewType)[] = ['All', ...INTERVIEW_TYPES]
 
 const scoreText = (s: number) =>
   s >= 7

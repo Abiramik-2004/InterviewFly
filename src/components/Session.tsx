@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import rehypeHighlight from 'rehype-highlight'
 import 'highlight.js/styles/github-dark.css'
-
+import { TYPE_INFO } from '../lib/interviewTypes'
 import {
   evaluateAnswer,
   generateQuestion,
@@ -161,13 +161,7 @@ export default function Session({ config, onFinish, onQuit }: Props) {
     onQuit()
   }
 
-  const placeholder =
-    config.type === 'DSA'
-      ? 'Explain your approach, then write your code and its time/space complexity...'
-      : config.type === 'Behavioral'
-      ? 'Use the STAR method: Situation, Task, Action, Result...'
-      : 'Cover requirements, components, data model, scaling, and trade-offs...'
-
+  const placeholder = TYPE_INFO[config.type].placeholder
   const inputLocked = !!feedback || loading !== '' || !question
 
   // Ctrl+Enter submits your answer, Ctrl+M toggles the mic

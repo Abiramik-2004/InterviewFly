@@ -1,10 +1,10 @@
 
 import { useState } from 'react'
-import type { Config, Difficulty, InterviewType } from '../lib/interview'
+import type { Config, Difficulty } from '../lib/interview'
+import { INTERVIEW_TYPES, type InterviewType } from '../lib/interviewTypes'
 import { loadResume } from '../lib/resume'
 import PhotoSlot from './PhotoSlot'
 
-const TYPES: InterviewType[] = ['DSA', 'System Design', 'Behavioral']
 const LEVELS: Difficulty[] = ['Easy', 'Medium', 'Hard']
 
 function Pill({
@@ -64,7 +64,7 @@ export default function Setup({ onStart }: { onStart: (c: Config) => void }) {
       <section className="space-y-2">
         <p className="text-slate-300/80 text-sm">Interview type</p>
         <div className="flex gap-2 flex-wrap">
-          {TYPES.map((t) => (
+          {INTERVIEW_TYPES.map((t) => (
             <Pill
               key={t}
               active={type === t}
