@@ -7,8 +7,7 @@ import { streamChat, type Message } from '../lib/groq'
 
 const SYSTEM_PROMPT: Message = {
   role: 'system',
-  content:
-    'You are a helpful technical interview coach. Give clear, concise answers. Use markdown, and put code in fenced blocks with a language tag.',
+  content: 'You are a helpful technical interview coach. Answer in plain, simple language, in a few short sentences. Do not include code or examples unless the user asks for them.',
 }
 
 export default function Chat() {
