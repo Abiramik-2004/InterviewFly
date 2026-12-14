@@ -11,12 +11,13 @@ import Settings from './components/Settings'
 import { saveSession } from './lib/storage'
 import { useOnline } from './hooks/useOnline'
 import type { Config, Round } from './lib/interview'
-
-type Tab = 'interview' | 'helper' | 'history' | 'resume' | 'chat' | 'settings'
+import QuestionBank from './components/QuestionBank'
+type Tab = 'interview' | 'questions' | 'helper' | 'history' | 'resume' | 'chat' | 'settings'
 type Stage = 'setup' | 'session' | 'summary'
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'interview', label: 'Mock interview' },
+  { id: 'questions', label: 'Question bank' },
   { id: 'helper', label: 'Problem helper' },
   { id: 'history', label: 'History' },
   { id: 'resume', label: 'Resume' },
@@ -78,7 +79,7 @@ export default function App() {
           <Chat />
         </div>
       )}
-
+      {tab === 'questions' && <QuestionBank />}
       {tab === 'helper' && <ProblemHelper />}
       {tab === 'history' && <History />}
       {tab === 'resume' && <ResumePanel />}

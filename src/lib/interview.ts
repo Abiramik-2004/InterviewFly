@@ -119,3 +119,21 @@ Style rules (these override anything above about examples):
     throw new Error('The AI returned an unreadable evaluation. Please try submitting again.')
   }
 }
+/** A short, plain-language ideal answer for one question (used by the Question bank). */
+export async function explainQuestion(type: InterviewType, question: string): Promise<string> {
+  const text = await completeChat(
+    [
+      {
+        role: 'system',
+        content: `You are an experienced interviewer. Give the ideal answer to this ${type} interview question.
+Rules:
+- Use plain, simple language, in 2 to 5 short sentences. No headings.
+- Include code, a query or an example ONLY if the question asks to write code, write a query or predict an output. In that case give the idea in 2 to 3 sentences, then one short code block.
+- Otherwise use no code blocks and no examples.`,
+      },
+      { role: 'user', content: question },
+    ],
+    { temperature: 0.3 }
+  )
+  return shapeAnswer(type, question, text)
+}

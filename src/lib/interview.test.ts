@@ -9,7 +9,7 @@ vi.mock('./resume', () => ({
 }))
 
 import { completeChat } from './groq'
-import { evaluateAnswer, generateQuestion, type Config } from './interview'
+import { evaluateAnswer, explainQuestion, generateQuestion, type Config } from './interview'
 
 const mocked = vi.mocked(completeChat)
 
@@ -59,7 +59,6 @@ describe('evaluateAnswer', () => {
     ).rejects.toThrow(/unreadable evaluation/)
   })
 })
-
 describe('generateQuestion', () => {
   it('returns the question and a known topic', async () => {
     mocked.mockResolvedValue(
@@ -117,7 +116,13 @@ describe('generateQuestion', () => {
     expect(JSON.stringify(mocked.mock.calls[1][0]))
       .toContain('<resume>')
   })
+  it('explainQuestion removes code blocks for concept questions but keeps them for coding ones', async () => {
+    mocked.mockResolvedValue('It is a contract.\n\n```java\ninterface A {}\n```')
+    expect(await explainQuestion('Java', 'What is an interface?')).not.toContain('```')
 
+    mocked.mockResolvedValue('Use a map.\n\n```python\nseen = {}\n```')
+    expect(await explainQuestion('DSA', 'Two Sum: find two numbers that add up to a target.')).toContain('```python')
+  })
   // NEW TEST 1: SQL question generation
   it('uses the SQL topic list and asks for a schema with sample rows', async () => {
     mocked.mockResolvedValue(
