@@ -12,6 +12,11 @@ describe('questionWantsCode', () => {
     expect(questionWantsCode('Java', 'Explain the difference between an interface and an abstract class.')).toBe(false)
     expect(questionWantsCode('Behavioral', 'Tell me about a conflict with a teammate.')).toBe(false)
   })
+    it('never wants code for thinking, personality and design questions', () => {
+    expect(questionWantsCode('Critical Thinking', 'How would you fix a falling sales trend?')).toBe(false)
+    expect(questionWantsCode('Personality', 'Tell me about yourself.')).toBe(false)
+    expect(questionWantsCode('System Design', 'Design a URL shortener.')).toBe(false)
+  })
 })
 
 describe('shapeAnswer', () => {

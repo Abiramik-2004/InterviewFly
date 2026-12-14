@@ -4,8 +4,11 @@ import type { InterviewType } from './interviewTypes'
 const CODE_WORDS =
   /\b(write|implement|code|function|query|program|snippet|script|output|print|prints|predict|find the bug|fix)\b/i
 
+const NO_CODE_TYPES: InterviewType[] = ['Behavioral', 'Personality', 'Critical Thinking', 'System Design']
+
 /** True when the question itself calls for code, a query, or an example. */
 export function questionWantsCode(type: InterviewType, question: string): boolean {
+  if (NO_CODE_TYPES.includes(type)) return false
   return type === 'DSA' || CODE_WORDS.test(question)
 }
 

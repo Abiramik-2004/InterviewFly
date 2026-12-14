@@ -13,4 +13,6 @@ export const PERSONAS: Record<InterviewType, { photo: string; role: string }> = 
   'CS Fundamentals': { photo: 'interviewer-design', role: 'Engineering Lead' },
   'System Design': { photo: 'interviewer-design', role: 'Staff Architect' },
   Behavioral: { photo: 'interviewer-behavioral', role: 'Hiring Manager' },
+    'Critical Thinking': { photo: 'interviewer-design', role: 'Analytics Lead' },
+  Personality: { photo: 'interviewer-behavioral', role: 'HR Manager' },
 }

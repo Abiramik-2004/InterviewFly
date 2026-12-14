@@ -10,6 +10,8 @@ export const INTERVIEW_TYPES = [
   'CS Fundamentals',
   'System Design',
   'Behavioral',
+  'Critical Thinking',
+  'Personality',
 ] as const
 
 export type InterviewType = (typeof INTERVIEW_TYPES)[number]
@@ -144,5 +146,39 @@ export const TYPE_INFO: Record<InterviewType, TypeInfo> = {
     resumeHint: 'Ask about a specific project, role or achievement mentioned in the resume.',
     gradingHint: 'Judge use of the STAR method, specific details, and the impact of the result.',
     placeholder: 'Use the STAR method: Situation, Task, Action, Result...',
+  },
+    'Critical Thinking': {
+    topics: [
+      'Logical Reasoning',
+      'Puzzles & Brain Teasers',
+      'Estimation',
+      'Data Interpretation',
+      'Decision Making',
+      'Problem Breakdown',
+    ],
+    kindHint:
+      'Ask ONE critical-thinking question that needs no special knowledge. Choose one style: a logic puzzle, an estimation question (for example "How many ... in a city?"), a short scenario where the candidate must weigh options and decide, a small set of facts to interpret, or an argument whose flaw they must spot. Put every fact needed inside the question. Keep it under 5 sentences.',
+    resumeHint: 'Keep the question self-contained. You may theme the scenario to the candidate\'s field.',
+    gradingHint:
+      'Judge the reasoning process more than the final answer: clear structure, stated assumptions, logical steps, sensible numbers, and a clear conclusion. Reward good reasoning even if the final number is off. The ideal answer should show the thinking in short steps.',
+    placeholder: 'Think out loud: state your assumptions, break the problem into steps, then give your answer...',
+  },
+
+  Personality: {
+    topics: [
+      'Self Introduction',
+      'Strengths & Weaknesses',
+      'Motivation & Goals',
+      'Work Style',
+      'Values & Culture Fit',
+      'Handling Pressure',
+    ],
+    kindHint:
+      'Ask ONE personality or HR question that interviewers commonly ask, such as "Tell me about yourself", strengths and weaknesses, why this career, where you see yourself in five years, how you handle pressure or feedback, what motivates you, or how you work in a team. It should be answerable in about a minute.',
+    resumeHint:
+      'If the resume shows a career change, gap, achievement or interest, ask a personal question about it; otherwise ask a standard one.',
+    gradingHint:
+      'There is no single right answer. Judge honesty, self-awareness, specific details instead of generic phrases, relevance to the role, and a clear, concise delivery of about one minute. The ideal answer should be a short sample the candidate could say, written in the first person.',
+    placeholder: 'Answer the way you would speak to the interviewer: honest, specific, and about a minute long...',
   },
 }

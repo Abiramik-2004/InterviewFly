@@ -4,7 +4,7 @@ import { PERSONAS } from './personas'
 
 describe('interview types', () => {
   it('includes the technical subjects', () => {
-    for (const t of ['Java', 'Python', 'JavaScript', 'SQL', 'CS Fundamentals']) {
+    for (const t of ['Java', 'Python', 'JavaScript', 'SQL', 'CS Fundamentals', 'Critical Thinking', 'Personality']) {
       expect(INTERVIEW_TYPES).toContain(t)
     }
   })
