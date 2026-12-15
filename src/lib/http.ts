@@ -1,4 +1,3 @@
-
 /** Retry-After can be seconds or a date. */
 export function parseRetryAfter(
   value: string | null,
@@ -88,7 +87,8 @@ export async function fetchWithRetry(
         throw new Error(
           timedOut
             ? 'The request timed out. Try again.'
-            : 'Could not reach the server. Check your internet connection.'
+            : 'Could not reach the server. Check your internet connection.',
+          { cause: e }
         )
       }
 
@@ -184,3 +184,4 @@ export async function httpError(
       )
   }
 }
+

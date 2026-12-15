@@ -4,7 +4,34 @@ import { fetchWithRetry, httpError } from './http'
 
 const MODEL = 'gemini-2.5-flash'
 
-const URL = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`
+const URL =
+  `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`
+
+// Gemini API response types
+
+interface GeminiPart {
+  text?: string
+}
+
+interface GeminiContent {
+  parts?: GeminiPart[]
+}
+
+interface GeminiCandidate {
+  content?: GeminiContent
+  finishReason?: string
+}
+
+interface GeminiPromptFeedback {
+  blockReason?: string
+}
+
+interface GeminiResponse {
+  candidates?: GeminiCandidate[]
+  promptFeedback?: GeminiPromptFeedback
+}
+
+// Analyze uploaded images
 
 export async function analyzeImage(
   base64: string,
@@ -15,21 +42,28 @@ export async function analyzeImage(
   const key = await getKey('gemini')
 
   if (!key) {
-    throw new Error('No Gemini key yet. Add it in the Settings tab.')
+    throw new Error(
+      'No Gemini key yet. Add it in the Settings tab.'
+    )
   }
 
   const res = await fetchWithRetry(URL, {
     method: 'POST',
+
     signal,
+
     headers: {
       'Content-Type': 'application/json',
       'x-goog-api-key': key,
     },
+
     body: JSON.stringify({
       contents: [
         {
           parts: [
-            { text: prompt },
+            {
+              text: prompt,
+            },
             {
               inline_data: {
                 mime_type: mimeType,
@@ -39,15 +73,22 @@ export async function analyzeImage(
           ],
         },
       ],
+
       generationConfig: {
         temperature: 0.4,
       },
     }),
   })
 
-  if (!res.ok) throw await httpError('Gemini', res)
+  // Handle API errors
 
-  const data = await res.json()
+  if (!res.ok) {
+    throw await httpError('Gemini', res)
+  }
+
+  // Parse typed API response
+
+  const data: GeminiResponse = await res.json()
 
   if (data.promptFeedback?.blockReason) {
     throw new Error(
@@ -55,8 +96,12 @@ export async function analyzeImage(
     )
   }
 
-  const text = (data.candidates?.[0]?.content?.parts ?? [])
-    .map((p: any) => p.text ?? '')
+  // Extract generated response
+
+  const text = (
+    data.candidates?.[0]?.content?.parts ?? []
+  )
+    .map((part) => part.text ?? '')
     .join('')
     .trim()
 

@@ -1,3 +1,4 @@
+
 {
   "name": "interviewfly",
   "private": true,
@@ -13,7 +14,10 @@
     "electron:start": "npm run build && electron .",
     "dist": "npm run build && electron-builder --win --publish never",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "dev:all": "concurrently -k -n web,api \"vite\" \"tsx watch server/index.ts\"",
+    "start": "tsx server/index.ts",
+    "gen:secret": "node -e \"console.log(require('crypto').randomBytes(32).toString('base64'))\""
   },
   "build": {
     "appId": "com.interviewfly.app",
@@ -35,8 +39,10 @@
     }
   },
   "dependencies": {
+    "@libsql/client": "^0.18.0",
     "@tailwindcss/typography": "^0.5.20",
     "@tailwindcss/vite": "^4.3.5",
+    "express": "^5.3.0",
     "highlight.js": "^11.12.0",
     "mammoth": "^1.13.1",
     "pdfjs-dist": "^6.5.438",
@@ -44,10 +50,12 @@
     "react-dom": "^19.3.1",
     "react-markdown": "^10.1.0",
     "rehype-highlight": "^7.0.2",
-    "tailwindcss": "^4.3.5"
+    "tailwindcss": "^4.3.5",
+    "tsx": "^4.23.16"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@types/express": "^5.0.6",
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",

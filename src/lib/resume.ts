@@ -55,7 +55,7 @@ async function readPdf(file: File): Promise<string> {
   for (let i = 1; i <= pages; i++) {
     const content = await (await pdf.getPage(i)).getTextContent()
     out += content.items
-      .map((it: any) => (it.str ?? '') + (it.hasEOL ? '\n' : ' '))
+      .map((it) => 'str' in it ? it.str + (it.hasEOL ? '\n' : ' ') : ' ')
       .join('') + '\n\n'
   }
 
@@ -75,7 +75,7 @@ export async function extractResumeText(file: File): Promise<string> {
   }
 
   const name = file.name.toLowerCase()
-  let raw = ''
+  let raw: string
 
   if (name.endsWith('.pdf')) {
     raw = await readPdf(file)

@@ -150,13 +150,13 @@ export function useDeepgramRecognition({ onFinal, silenceMs = 6000 }: Options) {
 
       sock.onmessage = (ev) => {
         if (id !== session.current) return
-        let msg: any
+        let msg: { type?: string; is_final?: boolean; channel?: { alternatives?: { transcript?: string }[] } }
         try {
           msg = JSON.parse(ev.data)
         } catch {
           return
         }
-        if (msg.type !== 'Results') return
+        if (!msg || msg.type !== 'Results') return
 
         const text: string = msg.channel?.alternatives?.[0]?.transcript?.trim() ?? ''
         if (!text) return
@@ -196,3 +196,4 @@ export function useDeepgramRecognition({ onFinal, silenceMs = 6000 }: Options) {
 
   return { supported, listening, interim, error, start, stop }
 }
+

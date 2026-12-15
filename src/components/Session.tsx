@@ -1,9 +1,17 @@
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react'
+
 import ReactMarkdown from 'react-markdown'
 import rehypeHighlight from 'rehype-highlight'
 import 'highlight.js/styles/github-dark.css'
+
 import { TYPE_INFO } from '../lib/interviewTypes'
+
 import {
   evaluateAnswer,
   generateQuestion,
@@ -13,7 +21,11 @@ import {
 } from '../lib/interview'
 
 import { useDeepgramRecognition } from '../hooks/useDeepgramRecognition'
-import { speak, stopSpeaking } from '../lib/speech'
+
+import {
+  speak,
+  stopSpeaking,
+} from '../lib/speech'
 
 type Props = {
   config: Config
@@ -21,114 +33,337 @@ type Props = {
   onQuit: () => void
 }
 
-export default function Session({ config, onFinish, onQuit }: Props) {
-  const [rounds, setRounds] = useState<Round[]>([])
-  const [question, setQuestion] = useState('')
-  const [topic, setTopic] = useState('')
-  const [answer, setAnswer] = useState('')
-  const [feedback, setFeedback] = useState<Feedback | null>(null)
-  const [loading, setLoading] = useState<'' | 'question' | 'evaluating'>('')
-  const [error, setError] = useState('')
-  const [voiceOut, setVoiceOut] = useState(true)
-  const [autoListen, setAutoListen] = useState(true)
-  const [speaking, setSpeaking] = useState(false)
+export default function Session({
+  config,
+  onFinish,
+  onQuit,
+}: Props) {
+  const [rounds, setRounds] =
+    useState<Round[]>([])
 
-  const started = useRef(false)
+  const [question, setQuestion] =
+    useState('')
+
+  const [topic, setTopic] =
+    useState('')
+
+  const [answer, setAnswer] =
+    useState('')
+
+  const [feedback, setFeedback] =
+    useState<Feedback | null>(null)
+
+  const [loading, setLoading] =
+    useState<'' | 'question' | 'evaluating'>(
+      'question'
+    )
+
+  const [error, setError] =
+    useState('')
+
+  const [voiceOut, setVoiceOut] =
+    useState(true)
+
+  const [autoListen, setAutoListen] =
+    useState(true)
+
+  const [speaking, setSpeaking] =
+    useState(false)
+
+  const speechGeneration = useRef(0)
+  const autoListenRef = useRef(autoListen)
+  const voiceOutRef = useRef(voiceOut)
+  const mountedRef = useRef(false)
+  const requestGeneration = useRef(0)
 
   const number = rounds.length + 1
 
-  const appendAnswer = useCallback((text: string) => {
-    setAnswer((prev) => (prev ? prev.trimEnd() + ' ' : '') + text)
+  /* =========================
+     COMPONENT LIFECYCLE
+  ========================= */
+
+  useEffect(() => {
+    mountedRef.current = true
+
+    return () => {
+      mountedRef.current = false
+    }
   }, [])
+
+  /* =========================
+     MICROPHONE
+  ========================= */
+
+  const appendAnswer = useCallback(
+    (text: string) => {
+      setAnswer(
+        (prev) =>
+          (prev ? prev.trimEnd() + ' ' : '') +
+          text
+      )
+    },
+    []
+  )
 
   const mic = useDeepgramRecognition({
     onFinal: appendAnswer,
     silenceMs: 6000,
   })
 
-  async function loadQuestion(previous: string[]) {
-    setLoading('question')
-    setError('')
+  const {
+    supported: micSupported,
+    start: startMic,
+    stop: stopMic,
+  } = mic
 
-    try {
-      const q = await generateQuestion(config, previous)
+  /* =========================
+     SYNC VOICE SETTINGS
+  ========================= */
 
-      setQuestion(q.text)
-      setTopic(q.topic)
-    } catch (e) {
-      setError((e as Error).message)
-    } finally {
-      setLoading('')
-    }
-  }
-
-  // Guard against React StrictMode running effects twice in dev
   useEffect(() => {
-    if (started.current) return
+    autoListenRef.current = autoListen
+  }, [autoListen])
 
-    started.current = true
-    loadQuestion([])
+  useEffect(() => {
+    voiceOutRef.current = voiceOut
+  }, [voiceOut])
+
+  /* =========================
+     CANCEL CURRENT SPEECH
+  ========================= */
+
+  const cancelSpeech = useCallback(() => {
+    speechGeneration.current++
+
+    stopSpeaking()
+
+    setSpeaking(false)
   }, [])
 
-  // Read each new question aloud, then optionally start the mic
-  useEffect(() => {
-    if (!question || !voiceOut) return
+  /* =========================
+     GENERATE QUESTION
+  ========================= */
 
-    setSpeaking(true)
+  const loadQuestion = useCallback(
+    async (previous: string[]) => {
+      const requestId =
+        ++requestGeneration.current
 
-    speak(question, () => {
-      setSpeaking(false)
+      setLoading('question')
+      setError('')
 
-      if (autoListen && mic.supported) {
-        mic.start()
+      try {
+        const q = await generateQuestion(
+          config,
+          previous
+        )
+
+        if (
+          !mountedRef.current ||
+          requestId !== requestGeneration.current
+        ) {
+          return
+        }
+
+        setQuestion(q.text)
+        setTopic(q.topic)
+      } catch (err) {
+        if (
+          !mountedRef.current ||
+          requestId !== requestGeneration.current
+        ) {
+          return
+        }
+
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'Could not generate a question.'
+        )
+      } finally {
+        if (
+          mountedRef.current &&
+          requestId === requestGeneration.current
+        ) {
+          setLoading('')
+        }
       }
-    })
+    },
+    [config]
+  )
+
+  /* =========================
+     LOAD FIRST QUESTION
+
+     Scheduled outside the effect
+     to avoid synchronous state updates.
+  ========================= */
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void loadQuestion([])
+    }, 0)
 
     return () => {
-      stopSpeaking()
-      setSpeaking(false)
+      window.clearTimeout(timer)
     }
-  }, [question])
+  }, [loadQuestion])
+
+  /* =========================
+     AUTOMATIC QUESTION SPEECH
+
+     Local cancellation flag avoids
+     accessing a changing ref in cleanup.
+  ========================= */
+
+  useEffect(() => {
+    if (!question) return
+
+    const generation =
+      ++speechGeneration.current
+
+    let cancelled = false
+
+    const timer = window.setTimeout(() => {
+      if (
+        cancelled ||
+        !voiceOutRef.current ||
+        generation !== speechGeneration.current
+      ) {
+        return
+      }
+
+      setSpeaking(true)
+
+      speak(question, () => {
+        if (
+          cancelled ||
+          !mountedRef.current ||
+          generation !== speechGeneration.current
+        ) {
+          return
+        }
+
+        setSpeaking(false)
+
+        if (
+          autoListenRef.current &&
+          voiceOutRef.current &&
+          micSupported
+        ) {
+          void startMic()
+        }
+      })
+    }, 0)
+
+    return () => {
+      cancelled = true
+
+      window.clearTimeout(timer)
+
+      stopSpeaking()
+    }
+  }, [
+    question,
+    micSupported,
+    startMic,
+  ])
+
+  /* =========================
+     MICROPHONE TOGGLE
+  ========================= */
 
   function toggleMic() {
     if (mic.listening) {
-      mic.stop()
+      stopMic()
     } else {
-      stopSpeaking()
-      setSpeaking(false)
-      mic.start()
+      cancelSpeech()
+
+      void startMic()
     }
   }
 
+  /* =========================
+     REPLAY QUESTION
+  ========================= */
+
   function replay() {
-    mic.stop()
+    if (!question || loading !== '') return
+
+    stopMic()
+    cancelSpeech()
+
+    const generation =
+      ++speechGeneration.current
+
     setSpeaking(true)
 
     speak(question, () => {
+      if (
+        !mountedRef.current ||
+        generation !== speechGeneration.current
+      ) {
+        return
+      }
+
       setSpeaking(false)
     })
   }
 
+  /* =========================
+     SUBMIT ANSWER
+  ========================= */
+
   async function submit() {
-    mic.stop()
-    stopSpeaking()
-    setSpeaking(false)
+    if (
+      !answer.trim() ||
+      !question ||
+      loading !== '' ||
+      feedback
+    ) {
+      return
+    }
+
+    stopMic()
+    cancelSpeech()
+
     setLoading('evaluating')
     setError('')
 
     try {
-      setFeedback(
-        await evaluateAnswer(config, question, answer.trim())
+      const result = await evaluateAnswer(
+        config,
+        question,
+        answer.trim()
       )
-    } catch (e) {
-      setError((e as Error).message)
+
+      if (!mountedRef.current) return
+
+      setFeedback(result)
+    } catch (err) {
+      if (!mountedRef.current) return
+
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Could not evaluate your answer.'
+      )
     } finally {
-      setLoading('')
+      if (mountedRef.current) {
+        setLoading('')
+      }
     }
   }
 
+  /* =========================
+     NEXT QUESTION
+  ========================= */
+
   async function next() {
-    if (!feedback) return
+    if (!feedback || loading !== '') return
+
+    stopMic()
+    cancelSpeech()
 
     const updated = [
       ...rounds,
@@ -142,7 +377,9 @@ export default function Session({ config, onFinish, onQuit }: Props) {
 
     setRounds(updated)
 
-    if (updated.length >= config.totalQuestions) {
+    if (
+      updated.length >= config.totalQuestions
+    ) {
       onFinish(updated)
       return
     }
@@ -152,50 +389,117 @@ export default function Session({ config, onFinish, onQuit }: Props) {
     setQuestion('')
     setTopic('')
 
-    await loadQuestion(updated.map((r) => r.question))
+    await loadQuestion(
+      updated.map((round) => round.question)
+    )
   }
 
+  /* =========================
+     QUIT INTERVIEW
+  ========================= */
+
   function quit() {
-    mic.stop()
-    stopSpeaking()
+    requestGeneration.current++
+
+    stopMic()
+    cancelSpeech()
+
     onQuit()
   }
 
-  const placeholder = TYPE_INFO[config.type].placeholder
-  const inputLocked = !!feedback || loading !== '' || !question
+  const placeholder =
+    TYPE_INFO[config.type].placeholder
 
-  // Ctrl+Enter submits your answer, Ctrl+M toggles the mic
+  const inputLocked =
+    !!feedback ||
+    loading !== '' ||
+    !question
+
+  /* =========================
+     KEYBOARD SHORTCUTS
+
+     Ctrl + Enter: Submit answer
+     Ctrl + M: Toggle microphone
+  ========================= */
+
   useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if (!(e.ctrlKey || e.metaKey) || feedback || loading !== '' || !question) return
+    function onKey(event: KeyboardEvent) {
+      if (
+        !(event.ctrlKey || event.metaKey) ||
+        feedback ||
+        loading !== '' ||
+        !question
+      ) {
+        return
+      }
 
-      if (e.key === 'Enter' && answer.trim()) {
-        e.preventDefault()
-        submit()
-      } else if (e.key.toLowerCase() === 'm') {
-        e.preventDefault()
+      if (
+        event.key === 'Enter' &&
+        answer.trim()
+      ) {
+        event.preventDefault()
+
+        void submit()
+      } else if (
+        event.key.toLowerCase() === 'm' &&
+        micSupported
+      ) {
+        event.preventDefault()
+
         toggleMic()
       }
     }
 
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    window.addEventListener(
+      'keydown',
+      onKey
+    )
+
+    return () => {
+      window.removeEventListener(
+        'keydown',
+        onKey
+      )
+    }
   })
+
+  /* =========================
+     INTERVIEW USER INTERFACE
+  ========================= */
 
   return (
     <div className="max-w-3xl mx-auto p-6 space-y-5">
+
+      {/* Interview progress */}
+
       <div className="flex justify-between items-center text-sm text-slate-300/80">
+
         <span>
-          {config.type} · {config.difficulty} · Question{' '}
-          {Math.min(number, config.totalQuestions)} of {config.totalQuestions}
+          {config.type}
+          {' · '}
+          {config.difficulty}
+          {' · Question '}
+          {Math.min(
+            number,
+            config.totalQuestions
+          )}
+          {' of '}
+          {config.totalQuestions}
         </span>
 
-        <button onClick={quit} className="hover:text-white">
+        <button
+          onClick={quit}
+          className="hover:text-white"
+        >
           Quit
         </button>
+
       </div>
 
+      {/* Interview question */}
+
       <div className="glass rounded-2xl p-4 min-h-[5rem]">
+
         {loading === 'question' ? (
           <p className="text-slate-300/80">
             Interviewer is thinking…
@@ -209,69 +513,119 @@ export default function Session({ config, onFinish, onQuit }: Props) {
             )}
 
             <div className="prose prose-invert prose-sm max-w-none">
-              <ReactMarkdown rehypePlugins={[rehypeHighlight]}>
+
+              <ReactMarkdown
+                rehypePlugins={[rehypeHighlight]}
+              >
                 {question}
               </ReactMarkdown>
+
             </div>
           </>
         )}
+
       </div>
 
+      {/* Voice controls */}
+
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-slate-300">
+
         <label className="flex items-center gap-2">
+
           <input
             type="checkbox"
             checked={voiceOut}
-            onChange={(e) => {
-              setVoiceOut(e.target.checked)
+            onChange={(event) => {
+              const enabled =
+                event.target.checked
 
-              if (!e.target.checked) {
-                stopSpeaking()
-                setSpeaking(false)
+              voiceOutRef.current = enabled
+
+              setVoiceOut(enabled)
+
+              if (!enabled) {
+                cancelSpeech()
               }
             }}
           />
+
           Read questions aloud
+
         </label>
 
         <label className="flex items-center gap-2">
+
           <input
             type="checkbox"
             checked={autoListen}
-            onChange={(e) => setAutoListen(e.target.checked)}
-            disabled={!mic.supported}
+            disabled={!micSupported}
+            onChange={(event) => {
+              const enabled =
+                event.target.checked
+
+              autoListenRef.current = enabled
+
+              setAutoListen(enabled)
+            }}
           />
+
           Start mic after question
+
         </label>
 
         <button
           onClick={replay}
-          disabled={!question || loading !== ''}
+          disabled={
+            !question ||
+            loading !== '' ||
+            !!feedback
+          }
           className="hover:text-white disabled:opacity-40"
         >
           🔊 Replay question
         </button>
+
       </div>
+
+      {/* Answer input */}
 
       <textarea
         value={answer}
-        onChange={(e) => setAnswer(e.target.value)}
+        onChange={(event) =>
+          setAnswer(event.target.value)
+        }
         disabled={inputLocked}
         rows={10}
         placeholder={placeholder}
-        className="w-full glass-input p-3 font-mono text-sm outline-none  disabled:opacity-60"
+        className="
+          w-full
+          glass-input
+          p-3
+          font-mono
+          text-sm
+          outline-none
+          disabled:opacity-60
+        "
       />
 
+      {/* Microphone button */}
+
       <div className="flex items-center gap-3 min-h-[2.5rem]">
-        {mic.supported ? (
+
+        {micSupported ? (
           <button
             onClick={toggleMic}
             disabled={inputLocked}
-            className={`px-4 py-2 rounded-lg disabled:opacity-40 ${
-              mic.listening
-                ? 'btn-danger'
-                : 'btn-glass'
-            }`}
+            className={`
+              px-4 py-2
+              rounded-lg
+              disabled:opacity-40
+              ${
+                mic.listening
+                  ? 'btn-danger'
+                  : 'btn-glass'
+              }
+            `}
           >
             {mic.listening
               ? '⏹ Stop mic'
@@ -279,17 +633,24 @@ export default function Session({ config, onFinish, onQuit }: Props) {
           </button>
         ) : (
           <p className="text-sm text-yellow-400">
-            Voice input needs Chrome or Edge. You can still type your answers.
+            Voice input needs a supported browser.
+            You can still type your answers.
           </p>
         )}
 
         {mic.listening && (
           <span className="flex items-center gap-2 text-sm text-red-400">
+
             <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
+
             Listening… (stops after 6s of silence)
+
           </span>
         )}
+
       </div>
+
+      {/* Interim speech transcription */}
 
       {mic.interim && (
         <p className="text-sm text-slate-300/80 italic">
@@ -297,35 +658,63 @@ export default function Session({ config, onFinish, onQuit }: Props) {
         </p>
       )}
 
+      {/* Microphone error */}
+
       {mic.error && (
-        <p className="text-red-400 text-sm">
+        <p
+          role="alert"
+          className="text-red-400 text-sm"
+        >
           {mic.error}
         </p>
       )}
 
+      {/* Application error */}
+
       {error && (
-        <p className="text-red-400 text-sm">
+        <p
+          role="alert"
+          className="text-red-400 text-sm"
+        >
           {error}
         </p>
       )}
 
-      {/* Retry question if AI generation fails */}
-      {error && !question && loading === '' && (
-        <button
-          onClick={() =>
-            loadQuestion(rounds.map((r) => r.question))
-          }
-          className="btn-glass px-4 py-2 rounded-lg text-sm"
-        >
-          Try again
-        </button>
-      )}
+      {/* Retry question generation */}
+
+      {error &&
+        !question &&
+        loading === '' && (
+          <button
+            onClick={() =>
+              void loadQuestion(
+                rounds.map(
+                  (round) => round.question
+                )
+              )
+            }
+            className="btn-glass px-4 py-2 rounded-lg text-sm"
+          >
+            Try again
+          </button>
+        )}
+
+      {/* Submit answer */}
 
       {!feedback ? (
         <button
-          onClick={submit}
-          disabled={!answer.trim() || loading !== '' || !question}
-          className="btn-primary disabled:opacity-40 px-5 py-2 rounded-lg"
+          onClick={() => void submit()}
+          disabled={
+            !answer.trim() ||
+            loading !== '' ||
+            !question
+          }
+          className="
+            btn-primary
+            disabled:opacity-40
+            px-5 py-2
+            rounded-lg
+          "
         >
           {loading === 'evaluating'
             ? 'Evaluating…'
@@ -333,74 +722,121 @@ export default function Session({ config, onFinish, onQuit }: Props) {
         </button>
       ) : (
         <div className="space-y-4">
+
+          {/* Interview feedback */}
+
           <div className="glass rounded-2xl p-4 space-y-3">
+
             <p className="text-xl font-bold">
+
               Score:{' '}
+
               <span
                 className={
                   feedback.score >= 7
                     ? 'text-green-400'
                     : feedback.score >= 4
-                    ? 'text-yellow-400'
-                    : 'text-red-400'
+                      ? 'text-yellow-400'
+                      : 'text-red-400'
                 }
               >
                 {feedback.score}/10
               </span>
+
             </p>
 
-            {/* Display topic only after grading */}
+            {/* Question topic */}
+
             <p className="text-xs text-slate-300/80">
               Topic: {topic}
             </p>
 
+            {/* Strengths */}
+
             <div>
+
               <p className="font-semibold text-green-400">
                 Strengths
               </p>
 
               <ul className="list-disc ml-5 text-sm">
-                {feedback.strengths.map((s, i) => (
-                  <li key={i}>{s}</li>
-                ))}
+
+                {feedback.strengths.map(
+                  (strength, index) => (
+                    <li key={index}>
+                      {strength}
+                    </li>
+                  )
+                )}
+
               </ul>
+
             </div>
 
+            {/* Improvements */}
+
             <div>
+
               <p className="font-semibold text-yellow-400">
                 To improve
               </p>
 
               <ul className="list-disc ml-5 text-sm">
-                {feedback.improvements.map((s, i) => (
-                  <li key={i}>{s}</li>
-                ))}
+
+                {feedback.improvements.map(
+                  (improvement, index) => (
+                    <li key={index}>
+                      {improvement}
+                    </li>
+                  )
+                )}
+
               </ul>
+
             </div>
+
           </div>
 
+          {/* Model answer */}
+
           <details className="glass rounded-2xl p-4">
+
             <summary className="cursor-pointer font-semibold">
               Model answer
             </summary>
 
             <div className="prose prose-invert prose-sm max-w-none mt-3">
-              <ReactMarkdown rehypePlugins={[rehypeHighlight]}>
+
+              <ReactMarkdown
+                rehypePlugins={[rehypeHighlight]}
+              >
                 {feedback.modelAnswer}
               </ReactMarkdown>
+
             </div>
+
           </details>
 
+          {/* Next question or finish */}
+
           <button
-            onClick={next}
-            className="btn-primary px-5 py-2 rounded-lg"
+            onClick={() => void next()}
+            disabled={loading !== ''}
+            className="
+              btn-primary
+              px-5 py-2
+              rounded-lg
+              disabled:opacity-40
+            "
           >
             {number >= config.totalQuestions
               ? 'Finish'
               : 'Next question'}
           </button>
+
         </div>
       )}
+
     </div>
   )
 }

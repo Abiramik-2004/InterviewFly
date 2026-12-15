@@ -1,0 +1,1275 @@
+ 
+========== src\components\Session.tsx ========== 
+
+import { useCallback, useEffect, useRef, useState } from 'react'
+import ReactMarkdown from 'react-markdown'
+import rehypeHighlight from 'rehype-highlight'
+import 'highlight.js/styles/github-dark.css'
+import { TYPE_INFO } from '../lib/interviewTypes'
+import {
+  evaluateAnswer,
+  generateQuestion,
+  type Config,
+  type Feedback,
+  type Round,
+} from '../lib/interview'
+
+import { useDeepgramRecognition } from '../hooks/useDeepgramRecognition'
+import { speak, stopSpeaking } from '../lib/speech'
+
+type Props = {
+  config: Config
+  onFinish: (rounds: Round[]) => void
+  onQuit: () => void
+}
+
+export default function Session({ config, onFinish, onQuit }: Props) {
+  const [rounds, setRounds] = useState<Round[]>([])
+  const [question, setQuestion] = useState('')
+  const [topic, setTopic] = useState('')
+  const [answer, setAnswer] = useState('')
+  const [feedback, setFeedback] = useState<Feedback | null>(null)
+  const [loading, setLoading] = useState<'' | 'question' | 'evaluating'>('')
+  const [error, setError] = useState('')
+  const [voiceOut, setVoiceOut] = useState(true)
+  const [autoListen, setAutoListen] = useState(true)
+  const [speaking, setSpeaking] = useState(false)
+
+  const started = useRef(false)
+
+  const number = rounds.length + 1
+
+  const appendAnswer = useCallback((text: string) => {
+    setAnswer((prev) => (prev ? prev.trimEnd() + ' ' : '') + text)
+  }, [])
+
+  const mic = useDeepgramRecognition({
+    onFinal: appendAnswer,
+    silenceMs: 6000,
+  })
+
+  async function loadQuestion(previous: string[]) {
+    setLoading('question')
+    setError('')
+
+    try {
+      const q = await generateQuestion(config, previous)
+
+      setQuestion(q.text)
+      setTopic(q.topic)
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setLoading('')
+    }
+  }
+
+  // Guard against React StrictMode running effects twice in dev
+  useEffect(() => {
+    if (started.current) return
+
+    started.current = true
+    loadQuestion([])
+  }, [])
+
+  // Read each new question aloud, then optionally start the mic
+  useEffect(() => {
+    if (!question || !voiceOut) return
+
+    setSpeaking(true)
+
+    speak(question, () => {
+      setSpeaking(false)
+
+      if (autoListen && mic.supported) {
+        mic.start()
+      }
+    })
+
+    return () => {
+      stopSpeaking()
+      setSpeaking(false)
+    }
+  }, [question])
+
+  function toggleMic() {
+    if (mic.listening) {
+      mic.stop()
+    } else {
+      stopSpeaking()
+      setSpeaking(false)
+      mic.start()
+    }
+  }
+
+  function replay() {
+    mic.stop()
+    setSpeaking(true)
+
+    speak(question, () => {
+      setSpeaking(false)
+    })
+  }
+
+  async function submit() {
+    mic.stop()
+    stopSpeaking()
+    setSpeaking(false)
+    setLoading('evaluating')
+    setError('')
+
+    try {
+      setFeedback(
+        await evaluateAnswer(config, question, answer.trim())
+      )
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setLoading('')
+    }
+  }
+
+  async function next() {
+    if (!feedback) return
+
+    const updated = [
+      ...rounds,
+      {
+        question,
+        topic,
+        answer: answer.trim(),
+        feedback,
+      },
+    ]
+
+    setRounds(updated)
+
+    if (updated.length >= config.totalQuestions) {
+      onFinish(updated)
+      return
+    }
+
+    setAnswer('')
+    setFeedback(null)
+    setQuestion('')
+    setTopic('')
+
+    await loadQuestion(updated.map((r) => r.question))
+  }
+
+  function quit() {
+    mic.stop()
+    stopSpeaking()
+    onQuit()
+  }
+
+  const placeholder = TYPE_INFO[config.type].placeholder
+  const inputLocked = !!feedback || loading !== '' || !question
+
+  // Ctrl+Enter submits your answer, Ctrl+M toggles the mic
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (!(e.ctrlKey || e.metaKey) || feedback || loading !== '' || !question) return
+
+      if (e.key === 'Enter' && answer.trim()) {
+        e.preventDefault()
+        submit()
+      } else if (e.key.toLowerCase() === 'm') {
+        e.preventDefault()
+        toggleMic()
+      }
+    }
+
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
+
+  return (
+    <div className="max-w-3xl mx-auto p-6 space-y-5">
+      <div className="flex justify-between items-center text-sm text-slate-300/80">
+        <span>
+          {config.type} · {config.difficulty} · Question{' '}
+          {Math.min(number, config.totalQuestions)} of {config.totalQuestions}
+        </span>
+
+        <button onClick={quit} className="hover:text-white">
+          Quit
+        </button>
+      </div>
+
+      <div className="glass rounded-2xl p-4 min-h-[5rem]">
+        {loading === 'question' ? (
+          <p className="text-slate-300/80">
+            Interviewer is thinking…
+          </p>
+        ) : (
+          <>
+            {speaking && (
+              <p className="text-xs text-green-400 mb-2">
+                🔊 Interviewer is speaking…
+              </p>
+            )}
+
+            <div className="prose prose-invert prose-sm max-w-none">
+              <ReactMarkdown rehypePlugins={[rehypeHighlight]}>
+                {question}
+              </ReactMarkdown>
+            </div>
+          </>
+        )}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-slate-300">
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={voiceOut}
+            onChange={(e) => {
+              setVoiceOut(e.target.checked)
+
+              if (!e.target.checked) {
+                stopSpeaking()
+                setSpeaking(false)
+              }
+            }}
+          />
+          Read questions aloud
+        </label>
+
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={autoListen}
+            onChange={(e) => setAutoListen(e.target.checked)}
+            disabled={!mic.supported}
+          />
+          Start mic after question
+        </label>
+
+        <button
+          onClick={replay}
+          disabled={!question || loading !== ''}
+          className="hover:text-white disabled:opacity-40"
+        >
+          🔊 Replay question
+        </button>
+      </div>
+
+      <textarea
+        value={answer}
+        onChange={(e) => setAnswer(e.target.value)}
+        disabled={inputLocked}
+        rows={10}
+        placeholder={placeholder}
+        className="w-full glass-input p-3 font-mono text-sm outline-none  disabled:opacity-60"
+      />
+
+      <div className="flex items-center gap-3 min-h-[2.5rem]">
+        {mic.supported ? (
+          <button
+            onClick={toggleMic}
+            disabled={inputLocked}
+            className={`px-4 py-2 rounded-lg disabled:opacity-40 ${
+              mic.listening
+                ? 'btn-danger'
+                : 'btn-glass'
+            }`}
+          >
+            {mic.listening
+              ? '⏹ Stop mic'
+              : '🎤 Speak your answer'}
+          </button>
+        ) : (
+          <p className="text-sm text-yellow-400">
+            Voice input needs Chrome or Edge. You can still type your answers.
+          </p>
+        )}
+
+        {mic.listening && (
+          <span className="flex items-center gap-2 text-sm text-red-400">
+            <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
+            Listening… (stops after 6s of silence)
+          </span>
+        )}
+      </div>
+
+      {mic.interim && (
+        <p className="text-sm text-slate-300/80 italic">
+          {mic.interim}
+        </p>
+      )}
+
+      {mic.error && (
+        <p className="text-red-400 text-sm">
+          {mic.error}
+        </p>
+      )}
+
+      {error && (
+        <p className="text-red-400 text-sm">
+          {error}
+        </p>
+      )}
+
+      {/* Retry question if AI generation fails */}
+      {error && !question && loading === '' && (
+        <button
+          onClick={() =>
+            loadQuestion(rounds.map((r) => r.question))
+          }
+          className="btn-glass px-4 py-2 rounded-lg text-sm"
+        >
+          Try again
+        </button>
+      )}
+
+      {!feedback ? (
+        <button
+          onClick={submit}
+          disabled={!answer.trim() || loading !== '' || !question}
+          className="btn-primary disabled:opacity-40 px-5 py-2 rounded-lg"
+        >
+          {loading === 'evaluating'
+            ? 'Evaluating…'
+            : 'Submit answer'}
+        </button>
+      ) : (
+        <div className="space-y-4">
+          <div className="glass rounded-2xl p-4 space-y-3">
+            <p className="text-xl font-bold">
+              Score:{' '}
+              <span
+                className={
+                  feedback.score >= 7
+                    ? 'text-green-400'
+                    : feedback.score >= 4
+                    ? 'text-yellow-400'
+                    : 'text-red-400'
+                }
+              >
+                {feedback.score}/10
+              </span>
+            </p>
+
+            {/* Display topic only after grading */}
+            <p className="text-xs text-slate-300/80">
+              Topic: {topic}
+            </p>
+
+            <div>
+              <p className="font-semibold text-green-400">
+                Strengths
+              </p>
+
+              <ul className="list-disc ml-5 text-sm">
+                {feedback.strengths.map((s, i) => (
+                  <li key={i}>{s}</li>
+                ))}
+              </ul>
+            </div>
+
+            <div>
+              <p className="font-semibold text-yellow-400">
+                To improve
+              </p>
+
+              <ul className="list-disc ml-5 text-sm">
+                {feedback.improvements.map((s, i) => (
+                  <li key={i}>{s}</li>
+                ))}
+              </ul>
+            </div>
+          </div>
+
+          <details className="glass rounded-2xl p-4">
+            <summary className="cursor-pointer font-semibold">
+              Model answer
+            </summary>
+
+            <div className="prose prose-invert prose-sm max-w-none mt-3">
+              <ReactMarkdown rehypePlugins={[rehypeHighlight]}>
+                {feedback.modelAnswer}
+              </ReactMarkdown>
+            </div>
+          </details>
+
+          <button
+            onClick={next}
+            className="btn-primary px-5 py-2 rounded-lg"
+          >
+            {number >= config.totalQuestions
+              ? 'Finish'
+              : 'Next question'}
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+ 
+========== src\hooks\useAuth.ts ========== 
+import { useCallback, useEffect, useState } from 'react'
+
+import {
+  getCurrentUser,
+  login as loginRequest,
+  signup as signupRequest,
+  logout as logoutRequest,
+  type User,
+} from '../lib/auth'
+
+export function useAuth() {
+  const [user, setUser] = useState<User | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+
+  /* =========================
+     CHECK EXISTING SESSION
+  ========================= */
+
+  const checkSession = useCallback(async () => {
+    setLoading(true)
+    setError('')
+
+    try {
+      const currentUser = await getCurrentUser()
+
+      setUser(currentUser)
+    } catch (err) {
+      setUser(null)
+
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to verify your session.'
+      )
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    void checkSession()
+  }, [checkSession])
+
+  /* =========================
+     LOGIN
+  ========================= */
+
+  async function login(
+    email: string,
+    password: string
+  ): Promise<boolean> {
+    setLoading(true)
+    setError('')
+
+    try {
+      const currentUser = await loginRequest(
+        email.trim(),
+        password
+      )
+
+      setUser(currentUser)
+
+      return true
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Login failed. Please try again.'
+      )
+
+      return false
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  /* =========================
+     SIGNUP
+  ========================= */
+
+  async function signup(
+    email: string,
+    password: string
+  ): Promise<boolean> {
+    setLoading(true)
+    setError('')
+
+    try {
+      const currentUser = await signupRequest(
+        email.trim(),
+        password
+      )
+
+      setUser(currentUser)
+
+      return true
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Signup failed. Please try again.'
+      )
+
+      return false
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  /* =========================
+     LOGOUT
+  ========================= */
+
+  async function logout(): Promise<boolean> {
+    setLoading(true)
+    setError('')
+
+    try {
+      await logoutRequest()
+
+      setUser(null)
+
+      return true
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Logout failed. Please try again.'
+      )
+
+      return false
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  /* =========================
+     CLEAR ERROR
+  ========================= */
+
+  function clearError() {
+    setError('')
+  }
+
+  /* =========================
+     RETURN AUTHENTICATION DATA
+  ========================= */
+
+  return {
+    user,
+    loading,
+    error,
+    isAuthenticated: user !== null,
+    login,
+    signup,
+    logout,
+    clearError,
+    checkSession,
+  }
+} 
+========== src\hooks\useDeepgramRecognition.ts ========== 
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { getKey } from '../lib/keys'
+
+type Options = {
+  onFinal: (text: string) => void // called with each finished phrase
+  silenceMs?: number // auto-stop after this much silence
+}
+
+type Phase = 'idle' | 'connecting' | 'live' | 'closing'
+
+const DG_URL =
+  'wss://api.deepgram.com/v1/listen?model=nova-2&language=en&smart_format=true&interim_results=true'
+
+/** Same interface as useSpeechRecognition, but powered by Deepgram so it works inside Electron. */
+export function useDeepgramRecognition({ onFinal, silenceMs = 6000 }: Options) {
+  const supported =
+    typeof navigator !== 'undefined' &&
+    !!navigator.mediaDevices?.getUserMedia &&
+    typeof MediaRecorder !== 'undefined'
+
+  const [listening, setListening] = useState(false)
+  const [interim, setInterim] = useState('')
+  const [error, setError] = useState('')
+
+  const phase = useRef<Phase>('idle')
+  const session = useRef(0) // bumps on every start/close so stale callbacks can be ignored
+  const socket = useRef<WebSocket | null>(null)
+  const recorder = useRef<MediaRecorder | null>(null)
+  const media = useRef<MediaStream | null>(null)
+  const silenceTimer = useRef<number | undefined>(undefined)
+  const closeTimer = useRef<number | undefined>(undefined)
+  const onFinalRef = useRef(onFinal)
+
+  useEffect(() => {
+    onFinalRef.current = onFinal
+  }, [onFinal])
+
+  const releaseMic = useCallback(() => {
+    if (recorder.current && recorder.current.state !== 'inactive') {
+      try {
+        recorder.current.stop()
+      } catch {
+        /* ignore */
+      }
+    }
+    recorder.current = null
+    media.current?.getTracks().forEach((t) => t.stop())
+    media.current = null
+  }, [])
+
+  /** Tear everything down immediately. */
+  const hardClose = useCallback(() => {
+    session.current++
+    window.clearTimeout(silenceTimer.current)
+    window.clearTimeout(closeTimer.current)
+    releaseMic()
+    const sock = socket.current
+    socket.current = null
+    if (sock) {
+      sock.onopen = sock.onmessage = sock.onerror = sock.onclose = null
+      try {
+        sock.close()
+      } catch {
+        /* ignore */
+      }
+    }
+    phase.current = 'idle'
+    setListening(false)
+    setInterim('')
+  }, [releaseMic])
+
+  /** Stop recording but let Deepgram send back the last words before closing. */
+  const stop = useCallback(() => {
+    window.clearTimeout(silenceTimer.current)
+    if (phase.current === 'connecting') {
+      hardClose()
+      return
+    }
+    if (phase.current !== 'live') return
+
+    phase.current = 'closing'
+    releaseMic()
+    setListening(false)
+
+    const sock = socket.current
+    if (sock && sock.readyState === WebSocket.OPEN) {
+      try {
+        sock.send(JSON.stringify({ type: 'CloseStream' }))
+      } catch {
+        /* ignore */
+      }
+      closeTimer.current = window.setTimeout(hardClose, 1500)
+    } else {
+      hardClose()
+    }
+  }, [hardClose, releaseMic])
+
+  const start = useCallback(async () => {
+    if (phase.current === 'closing') hardClose()
+    if (phase.current !== 'idle') return
+
+    phase.current = 'connecting'
+    const id = ++session.current
+    setError('')
+
+    const fail = (message: string) => {
+      if (id !== session.current) return
+      hardClose()
+      setError(message)
+    }
+
+    try {
+      const key = await getKey('deepgram')
+      if (id !== session.current) return
+      if (!key) return fail('Add your Deepgram key in the Settings tab first.')
+
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true },
+      })
+      if (id !== session.current) {
+        stream.getTracks().forEach((t) => t.stop())
+        return
+      }
+      media.current = stream
+
+      const mimeType = ['audio/webm;codecs=opus', 'audio/webm'].find((m) => MediaRecorder.isTypeSupported(m))
+      const rec = new MediaRecorder(stream, mimeType ? { mimeType } : undefined)
+      recorder.current = rec
+
+      // Browsers can't set headers on WebSockets, so Deepgram accepts the key as a subprotocol.
+      const sock = new WebSocket(DG_URL, ['token', key])
+      socket.current = sock
+
+      const armSilence = () => {
+        window.clearTimeout(silenceTimer.current)
+        silenceTimer.current = window.setTimeout(() => stop(), silenceMs)
+      }
+
+      rec.ondataavailable = (e) => {
+        if (e.data.size > 0 && sock.readyState === WebSocket.OPEN) sock.send(e.data)
+      }
+
+      sock.onopen = () => {
+        if (id !== session.current) return
+        phase.current = 'live'
+        rec.start(250) // send audio in 250 ms chunks
+        setListening(true)
+        armSilence()
+      }
+
+      sock.onmessage = (ev) => {
+        if (id !== session.current) return
+        let msg: any
+        try {
+          msg = JSON.parse(ev.data)
+        } catch {
+          return
+        }
+        if (msg.type !== 'Results') return
+
+        const text: string = msg.channel?.alternatives?.[0]?.transcript?.trim() ?? ''
+        if (!text) return
+        if (phase.current === 'live') armSilence() // heard speech, so reset the silence timer
+
+        if (msg.is_final) {
+          onFinalRef.current(text)
+          setInterim('')
+        } else {
+          setInterim(text)
+        }
+      }
+
+      sock.onerror = () =>
+        fail('Could not connect to Deepgram. Check your internet connection and your key (Settings → Test).')
+
+      sock.onclose = () => {
+        if (id !== session.current) return
+        if (phase.current === 'live') fail('The connection to Deepgram was lost.')
+        else hardClose()
+      }
+    } catch (e) {
+      const name = (e as DOMException).name
+      fail(
+        name === 'NotAllowedError'
+          ? 'Microphone blocked. Check Windows Settings → Privacy & security → Microphone.'
+          : name === 'NotFoundError'
+          ? 'No microphone found.'
+          : name === 'NotReadableError'
+          ? 'The microphone is being used by another app.'
+          : `Could not start the microphone: ${(e as Error).message}`
+      )
+    }
+  }, [hardClose, silenceMs, stop])
+
+  useEffect(() => hardClose, [hardClose]) // clean up on unmount
+
+  return { supported, listening, interim, error, start, stop }
+} 
+========== src\hooks\useSpeechRecognition.ts ========== 
+
+import { useCallback, useEffect, useRef, useState } from 'react'
+
+type Options = {
+  onFinal: (text: string) => void
+  silenceMs?: number
+}
+
+export function useSpeechRecognition({ onFinal, silenceMs = 6000 }: Options) {
+  const Ctor =
+    typeof window !== 'undefined'
+      ? (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
+      : undefined
+
+  const supported = !!Ctor
+
+  const [listening, setListening] = useState(false)
+  const [interim, setInterim] = useState('')
+  const [error, setError] = useState('')
+
+  const recRef = useRef<any>(null)
+  const wantRef = useRef(false)
+  const timerRef = useRef<number | undefined>(undefined)
+  const onFinalRef = useRef(onFinal)
+
+  useEffect(() => {
+    onFinalRef.current = onFinal
+  }, [onFinal])
+
+  const stop = useCallback(() => {
+    wantRef.current = false
+    window.clearTimeout(timerRef.current)
+    recRef.current?.stop()
+  }, [])
+
+  const start = useCallback(() => {
+    if (!Ctor || wantRef.current) return
+
+    setError('')
+
+    const rec = new Ctor()
+    rec.lang = 'en-US'
+    rec.continuous = true
+    rec.interimResults = true
+
+    const armSilence = () => {
+      window.clearTimeout(timerRef.current)
+      timerRef.current = window.setTimeout(() => stop(), silenceMs)
+    }
+
+    rec.onstart = () => {
+      setListening(true)
+      armSilence()
+    }
+
+    rec.onresult = (e: any) => {
+      let live = ''
+
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const result = e.results[i]
+        const text: string = result[0].transcript
+
+        if (result.isFinal) {
+          const clean = text.trim()
+          if (clean) onFinalRef.current(clean)
+        } else {
+          live += text
+        }
+      }
+
+      setInterim(live)
+      armSilence()
+    }
+
+    rec.onerror = (e: any) => {
+      switch (e.error) {
+        case 'no-speech':
+        case 'aborted':
+          return
+
+        case 'not-allowed':
+        case 'service-not-allowed':
+          setError(
+            'Microphone blocked. Allow mic access in the browser address bar, and check Windows Settings → Privacy & security → Microphone.'
+          )
+          break
+
+        case 'audio-capture':
+          setError('No microphone found.')
+          break
+
+        case 'network':
+          setError('Speech service unreachable. Check your internet connection.')
+          break
+
+        default:
+          setError(`Speech recognition error: ${e.error}`)
+      }
+
+      wantRef.current = false
+    }
+
+    rec.onend = () => {
+      if (wantRef.current) {
+        window.setTimeout(() => {
+          if (!wantRef.current) return
+
+          try {
+            rec.start()
+          } catch {
+            wantRef.current = false
+            setListening(false)
+          }
+        }, 250)
+
+        return
+      }
+
+      window.clearTimeout(timerRef.current)
+      setListening(false)
+      setInterim('')
+    }
+
+    recRef.current = rec
+    wantRef.current = true
+
+    try {
+      rec.start()
+    } catch {
+      wantRef.current = false
+    }
+  }, [Ctor, silenceMs, stop])
+
+  useEffect(() => {
+    return () => {
+      wantRef.current = false
+      window.clearTimeout(timerRef.current)
+      recRef.current?.abort()
+    }
+  }, [])
+
+  return { supported, listening, interim, error, start, stop }
+}
+ 
+========== src\lib\gemini.ts ========== 
+
+import { getKey } from './keys'
+import { fetchWithRetry, httpError } from './http'
+
+const MODEL = 'gemini-2.5-flash'
+
+const URL = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`
+
+export async function analyzeImage(
+  base64: string,
+  mimeType: string,
+  prompt: string,
+  signal?: AbortSignal
+): Promise<string> {
+  const key = await getKey('gemini')
+
+  if (!key) {
+    throw new Error('No Gemini key yet. Add it in the Settings tab.')
+  }
+
+  const res = await fetchWithRetry(URL, {
+    method: 'POST',
+    signal,
+    headers: {
+      'Content-Type': 'application/json',
+      'x-goog-api-key': key,
+    },
+    body: JSON.stringify({
+      contents: [
+        {
+          parts: [
+            { text: prompt },
+            {
+              inline_data: {
+                mime_type: mimeType,
+                data: base64,
+              },
+            },
+          ],
+        },
+      ],
+      generationConfig: {
+        temperature: 0.4,
+      },
+    }),
+  })
+
+  if (!res.ok) throw await httpError('Gemini', res)
+
+  const data = await res.json()
+
+  if (data.promptFeedback?.blockReason) {
+    throw new Error(
+      `Gemini blocked this request (${data.promptFeedback.blockReason}).`
+    )
+  }
+
+  const text = (data.candidates?.[0]?.content?.parts ?? [])
+    .map((p: any) => p.text ?? '')
+    .join('')
+    .trim()
+
+  if (!text) {
+    throw new Error(
+      'Gemini returned an empty response. Try again, or use a clearer screenshot.'
+    )
+  }
+
+  return text
+}
+ 
+========== src\lib\http.ts ========== 
+
+/** Retry-After can be seconds or a date. */
+export function parseRetryAfter(
+  value: string | null,
+  now = Date.now()
+): number | null {
+  if (!value) return null
+
+  const secs = Number(value)
+
+  if (Number.isFinite(secs)) {
+    return Math.max(0, secs * 1000)
+  }
+
+  const date = Date.parse(value)
+
+  return Number.isNaN(date) ? null : Math.max(0, date - now)
+}
+
+export function sleep(
+  ms: number,
+  signal?: AbortSignal
+): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      return reject(new DOMException('Aborted', 'AbortError'))
+    }
+
+    const onAbort = () => {
+      clearTimeout(timer)
+      reject(new DOMException('Aborted', 'AbortError'))
+    }
+
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort)
+      resolve()
+    }, ms)
+
+    signal?.addEventListener('abort', onAbort, { once: true })
+  })
+}
+
+type RetryOptions = {
+  retries?: number
+  timeoutMs?: number
+  maxWaitMs?: number
+  wait?: (ms: number, signal?: AbortSignal) => Promise<void>
+}
+
+const RETRY_STATUS = new Set([429, 500, 502, 503, 504])
+
+const backoff = (attempt: number) => 1000 * 2 ** attempt
+
+export async function fetchWithRetry(
+  url: string,
+  init: RequestInit = {},
+  opts: RetryOptions = {}
+): Promise<Response> {
+  const {
+    retries = 2,
+    timeoutMs = 90_000,
+    maxWaitMs = 15_000,
+    wait = sleep,
+  } = opts
+
+  const userSignal = init.signal ?? undefined
+
+  for (let attempt = 0; ; attempt++) {
+    const signal = timeoutMs
+      ? userSignal
+        ? AbortSignal.any([
+            userSignal,
+            AbortSignal.timeout(timeoutMs),
+          ])
+        : AbortSignal.timeout(timeoutMs)
+      : userSignal
+
+    let res: Response
+
+    try {
+      res = await fetch(url, { ...init, signal })
+    } catch (e) {
+      if (userSignal?.aborted) throw e
+
+      if (attempt >= retries) {
+        const timedOut = (e as Error).name === 'TimeoutError'
+
+        throw new Error(
+          timedOut
+            ? 'The request timed out. Try again.'
+            : 'Could not reach the server. Check your internet connection.'
+        )
+      }
+
+      await wait(backoff(attempt), userSignal)
+      continue
+    }
+
+    if (!RETRY_STATUS.has(res.status) || attempt >= retries) {
+      return res
+    }
+
+    const hinted = parseRetryAfter(
+      res.headers.get('retry-after')
+    )
+
+    if (hinted !== null && hinted > maxWaitMs) {
+      return res
+    }
+
+    await res.body?.cancel().catch(() => {})
+
+    await wait(
+      Math.min(hinted ?? backoff(attempt), maxWaitMs),
+      userSignal
+    )
+  }
+}
+
+export async function httpError(
+  service: string,
+  res: Response
+): Promise<Error> {
+  let body = ''
+
+  try {
+    body = (await res.text()).slice(0, 300)
+  } catch {
+    /* ignore */
+  }
+
+  switch (res.status) {
+    case 400:
+      return new Error(
+        /api key/i.test(body)
+          ? `${service} rejected your API key. Check it in the Settings tab.`
+          : `${service} could not process the request (400). ${body.slice(0, 160)}`.trim()
+      )
+
+    case 401:
+      return new Error(
+        `${service} rejected your API key. Check it in the Settings tab.`
+      )
+
+    case 403:
+      return new Error(
+        `${service} denied access (403). Check that your key is active and allowed to use this model.`
+      )
+
+    case 404:
+      return new Error(
+        `${service} could not find the model (404). It may have been retired, so check the model name.`
+      )
+
+    case 413:
+      return new Error(
+        'The request was too large. Try a smaller image or shorter text.'
+      )
+
+    case 429: {
+      const ms = parseRetryAfter(
+        res.headers.get('retry-after')
+      )
+
+      const waitMessage =
+        ms !== null
+          ? `Wait about ${Math.max(1, Math.ceil(ms / 1000))} seconds`
+          : 'Wait a minute'
+
+      return new Error(
+        `${service} rate limit reached. ${waitMessage} and try again.`
+      )
+    }
+
+    default:
+      if (res.status >= 500) {
+        return new Error(
+          `${service} is having problems right now (${res.status}). Try again in a moment.`
+        )
+      }
+
+      return new Error(
+        `${service} error ${res.status}: ${body.slice(0, 200)}`
+      )
+  }
+}
+ 
+========== src\lib\resume.ts ========== 
+import { redactContact } from './redact'
+
+export { redactContact }
+import * as pdfjsLib from 'pdfjs-dist'
+import PdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?worker'
+import mammoth from 'mammoth/mammoth.browser'
+
+pdfjsLib.GlobalWorkerOptions.workerPort = new PdfWorker()
+
+const KEY = 'interview-coach:resume:v1'
+export const MAX_RESUME_CHARS = 8000
+const MAX_FILE_BYTES = 5 * 1024 * 1024
+
+export function loadResume(): string {
+  try {
+    return localStorage.getItem(KEY) ?? ''
+  } catch {
+    return ''
+  }
+}
+
+export function saveResume(text: string): boolean {
+  try {
+    localStorage.setItem(KEY, text.slice(0, MAX_RESUME_CHARS))
+    return true
+  } catch {
+    return false
+  }
+}
+
+export function clearResume() {
+  try {
+    localStorage.removeItem(KEY)
+  } catch {
+    /* ignore */
+  }
+}
+
+function tidy(text: string): string {
+  return text
+    .replace(/\r/g, '')
+    .replace(/[ \t]+/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+}
+
+async function readPdf(file: File): Promise<string> {
+  const pdf = await pdfjsLib.getDocument({
+    data: await file.arrayBuffer(),
+  }).promise
+
+  const pages = Math.min(pdf.numPages, 10)
+  let out = ''
+
+  for (let i = 1; i <= pages; i++) {
+    const content = await (await pdf.getPage(i)).getTextContent()
+    out += content.items
+      .map((it: any) => (it.str ?? '') + (it.hasEOL ? '\n' : ' '))
+      .join('') + '\n\n'
+  }
+
+  return out
+}
+
+async function readDocx(file: File): Promise<string> {
+  const result = await mammoth.extractRawText({
+    arrayBuffer: await file.arrayBuffer(),
+  })
+  return result.value
+}
+
+export async function extractResumeText(file: File): Promise<string> {
+  if (file.size > MAX_FILE_BYTES) {
+    throw new Error('File is larger than 5 MB.')
+  }
+
+  const name = file.name.toLowerCase()
+  let raw = ''
+
+  if (name.endsWith('.pdf')) {
+    raw = await readPdf(file)
+  } else if (name.endsWith('.docx')) {
+    raw = await readDocx(file)
+  } else if (name.endsWith('.txt')) {
+    raw = await file.text()
+  } else {
+    throw new Error('Unsupported file type. Use PDF, DOCX or TXT.')
+  }
+
+  const text = tidy(redactContact(raw))
+
+  if (text.length < 50) {
+    throw new Error(
+      'Could not read any text. This is often a scanned PDF (an image). Paste your resume text into the box instead.'
+    )
+  }
+
+  return text.slice(0, MAX_RESUME_CHARS)
+}
