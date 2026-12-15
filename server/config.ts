@@ -10,16 +10,13 @@ import {
 import path from 'node:path'
 
 const isProduction =
-  process.env.NODE_ENV === 'production'
+  process.env.NODE_ENV === 'production' ||
+  process.env.VERCEL === '1'
 
 const isTest =
   process.env.NODE_ENV === 'test'
 
 const dataDirectory = path.resolve('data')
-
-mkdirSync(dataDirectory, {
-  recursive: true,
-})
 
 /* =========================
    VALIDATE ENCRYPTION SECRET
@@ -62,6 +59,11 @@ function getEncryptionSecret(): Buffer {
       'KEY_ENCRYPTION_SECRET must be configured outside local development.'
     )
   }
+
+  // Create local storage only during development
+  mkdirSync(dataDirectory, {
+    recursive: true,
+  })
 
   const secretPath = path.join(
     dataDirectory,
@@ -110,6 +112,30 @@ function getEncryptionSecret(): Buffer {
 }
 
 /* =========================
+   DATABASE CONFIGURATION
+========================= */
+
+function getDatabaseUrl(): string {
+  const url = process.env.DATABASE_URL?.trim()
+
+  if (isProduction) {
+    if (!url || url.startsWith('file:')) {
+      throw new Error(
+        'A remote DATABASE_URL is required in production.'
+      )
+    }
+
+    if (!process.env.DATABASE_AUTH_TOKEN?.trim()) {
+      throw new Error(
+        'DATABASE_AUTH_TOKEN is required in production.'
+      )
+    }
+  }
+
+  return url || 'file:./data/app.db'
+}
+
+/* =========================
    SERVER PORT
 ========================= */
 
@@ -136,9 +162,7 @@ function getPort(): number {
 export const config = {
   port: getPort(),
 
-  databaseUrl:
-    process.env.DATABASE_URL ||
-    'file:./data/app.db',
+  databaseUrl: getDatabaseUrl(),
 
   databaseAuthToken:
     process.env.DATABASE_AUTH_TOKEN ||

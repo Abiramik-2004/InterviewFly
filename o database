@@ -1,0 +1,150 @@
+[1mdiff --git a/api/index.ts b/api/index.ts[m
+[1mnew file mode 100644[m
+[1mindex 0000000..2260008[m
+[1m--- /dev/null[m
+[1m+++ b/api/index.ts[m
+[36m@@ -0,0 +1,47 @@[m
+[32m+[m
+[32m+[m[32mimport type {[m
+[32m+[m[32m  IncomingMessage,[m
+[32m+[m[32m  ServerResponse,[m
+[32m+[m[32m} from 'node:http'[m
+[32m+[m
+[32m+[m[32mimport { createApp } from '../server/app.js'[m
+[32m+[m[32mimport { initializeDatabase } from '../server/db.js'[m
+[32m+[m
+[32m+[m[32mconst app = createApp()[m
+[32m+[m
+[32m+[m[32mlet initialization: Promise<void> | undefined[m
+[32m+[m
+[32m+[m[32mexport default async function handler([m
+[32m+[m[32m  req: IncomingMessage,[m
+[32m+[m[32m  res: ServerResponse[m
+[32m+[m[32m): Promise<void> {[m
+[32m+[m[32m  try {[m
+[32m+[m[32m    if (!initialization) {[m
+[32m+[m[32m      initialization = initializeDatabase().catch([m
+[32m+[m[32m        (error: unknown) => {[m
+[32m+[m[32m          initialization = undefined[m
+[32m+[m[32m          throw error[m
+[32m+[m[32m        }[m
+[32m+[m[32m      )[m
+[32m+[m[32m    }[m
+[32m+[m
+[32m+[m[32m    await initialization[m
+[32m+[m
+[32m+[m[32m    app(req, res)[m
+[32m+[m[32m  } catch (error) {[m
+[32m+[m[32m    console.error('API initialization failed:', error)[m
+[32m+[m
+[32m+[m[32m    res.statusCode = 500[m
+[32m+[m
+[32m+[m[32m    res.setHeader([m
+[32m+[m[32m      'Content-Type',[m
+[32m+[m[32m      'application/json'[m
+[32m+[m[32m    )[m
+[32m+[m
+[32m+[m[32m    res.end([m
+[32m+[m[32m      JSON.stringify({[m
+[32m+[m[32m        error: 'Unable to initialize the server.',[m
+[32m+[m[32m      })[m
+[32m+[m[32m    )[m
+[32m+[m[32m  }[m
+[32m+[m[32m}[m
+[1mdiff --git a/server/config.ts b/server/config.ts[m
+[1mindex fc301e1..bfacc80 100644[m
+[1m--- a/server/config.ts[m
+[1m+++ b/server/config.ts[m
+[36m@@ -10,17 +10,14 @@[m [mimport {[m
+ import path from 'node:path'[m
+ [m
+ const isProduction =[m
+[31m-  process.env.NODE_ENV === 'production'[m
+[32m+[m[32m  process.env.NODE_ENV === 'production' ||[m
+[32m+[m[32m  process.env.VERCEL === '1'[m
+ [m
+ const isTest =[m
+   process.env.NODE_ENV === 'test'[m
+ [m
+ const dataDirectory = path.resolve('data')[m
+ [m
+[31m-mkdirSync(dataDirectory, {[m
+[31m-  recursive: true,[m
+[31m-})[m
+[31m-[m
+ /* =========================[m
+    VALIDATE ENCRYPTION SECRET[m
+ ========================= */[m
+[36m@@ -63,6 +60,11 @@[m [mfunction getEncryptionSecret(): Buffer {[m
+     )[m
+   }[m
+ [m
+[32m+[m[32m  // Create local storage only during development[m
+[32m+[m[32m  mkdirSync(dataDirectory, {[m
+[32m+[m[32m    recursive: true,[m
+[32m+[m[32m  })[m
+[32m+[m
+   const secretPath = path.join([m
+     dataDirectory,[m
+     '.dev-secret'[m
+[36m@@ -109,6 +111,30 @@[m [mfunction getEncryptionSecret(): Buffer {[m
+   }[m
+ }[m
+ [m
+[32m+[m[32m/* =========================[m
+[32m+[m[32m   DATABASE CONFIGURATION[m
+[32m+[m[32m========================= */[m
+[32m+[m
+[32m+[m[32mfunction getDatabaseUrl(): string {[m
+[32m+[m[32m  const url = process.env.DATABASE_URL?.trim()[m
+[32m+[m
+[32m+[m[32m  if (isProduction) {[m
+[32m+[m[32m    if (!url || url.startsWith('file:')) {[m
+[32m+[m[32m      throw new Error([m
+[32m+[m[32m        'A remote DATABASE_URL is required in production.'[m
+[32m+[m[32m      )[m
+[32m+[m[32m    }[m
+[32m+[m
+[32m+[m[32m    if (!process.env.DATABASE_AUTH_TOKEN?.trim()) {[m
+[32m+[m[32m      throw new Error([m
+[32m+[m[32m        'DATABASE_AUTH_TOKEN is required in production.'[m
+[32m+[m[32m      )[m
+[32m+[m[32m    }[m
+[32m+[m[32m  }[m
+[32m+[m
+[32m+[m[32m  return url || 'file:./data/app.db'[m
+[32m+[m[32m}[m
+[32m+[m
+ /* =========================[m
+    SERVER PORT[m
+ ========================= */[m
+[36m@@ -136,9 +162,7 @@[m [mfunction getPort(): number {[m
+ export const config = {[m
+   port: getPort(),[m
+ [m
+[31m-  databaseUrl:[m
+[31m-    process.env.DATABASE_URL ||[m
+[31m-    'file:./data/app.db',[m
+[32m+[m[32m  databaseUrl: getDatabaseUrl(),[m
+ [m
+   databaseAuthToken:[m
+     process.env.DATABASE_AUTH_TOKEN ||[m
+[1mdiff --git a/vercel.json b/vercel.json[m
+[1mnew file mode 100644[m
+[1mindex 0000000..61b8a47[m
+[1m--- /dev/null[m
+[1m+++ b/vercel.json[m
+[36m@@ -0,0 +1,13 @@[m
+[32m+[m
+[32m+[m[32m{[m
+[32m+[m[32m  "$schema": "https://openapi.vercel.sh/vercel.json",[m
+[32m+[m[32m  "framework": "vite",[m
+[32m+[m[32m  "buildCommand": "npm run build",[m
+[32m+[m[32m  "outputDirectory": "dist",[m
+[32m+[m[32m  "rewrites": [[m
+[32m+[m[32m    {[m
+[32m+[m[32m      "source": "/api/:path*",[m
+[32m+[m[32m      "destination": "/api/index"[m
+[32m+[m[32m    }[m
+[32m+[m[32m  ][m
+[32m+[m[32m}[m
